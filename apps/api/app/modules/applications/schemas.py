@@ -114,6 +114,9 @@ class ApplicationSummary(BaseModel):
     )
     channels: list[Channel]
     cv_label: str | None
+    resume_version_id: uuid.UUID | None = Field(
+        description="The résumé version sent (locked once the application is sent)."
+    )
     applied_at: datetime | None = Field(
         description="First non-reverted sent event (projection)."
     )
@@ -166,6 +169,9 @@ class EventOut(BaseModel):
     reverts_event_id: uuid.UUID | None
     reverted_by_event_id: uuid.UUID | None
     reversible: bool
+    resume_version_id: uuid.UUID | None = Field(
+        description="Sent events: the résumé version that went out."
+    )
 
 
 class ApplicationDetail(ApplicationSummary):
@@ -214,6 +220,10 @@ class ApplicationUpdate(BaseModel):
     title: Title | None = None
     channels: list[Channel] | None = Field(default=None, max_length=4)
     cv_label: CvLabel | None = None
+    resume_version_id: uuid.UUID | None = Field(
+        default=None,
+        description="Link a résumé version; it is locked if the application was sent.",
+    )
     notes: Notes | None = None
 
 
@@ -253,6 +263,13 @@ class LogSent(BaseModel):
     channel: Channel
     contact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     cv_label: CvLabel | None = None
+    resume_version_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "The résumé version sent. It is locked (never modifiable again) and "
+            "recorded on the event and the application."
+        ),
+    )
     sent_at: AwareDatetime | None = Field(default=None, description="Defaults to now.")
     message: MessageText | None = None
     idempotency_key: IdempotencyKey | None = None

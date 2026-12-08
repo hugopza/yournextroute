@@ -17,6 +17,7 @@ import os
 import re
 import uuid
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from alembic.config import Config
@@ -34,6 +35,8 @@ from tests.helpers import TestDatabase, browser, make_settings
 API_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_TABLES_TRUNCATE = (
     '"user", session, user_settings, user_profile, profile_version, '
+    "draft_message, resume_export, resume_tailoring, resume_version, resume, "
+    "stored_file, "
     "idempotency_request, application_event, follow_up_task, "
     "application_contact, application, "
     "source_subscription, user_job, user_company, contact, "
@@ -114,8 +117,10 @@ def _clean_tables(request: pytest.FixtureRequest) -> Iterator[None]:
 
 
 @pytest.fixture
-def app(test_db: TestDatabase, owner_engine: Engine) -> Iterator[FastAPI]:
-    application = create_app(make_settings(test_db))
+def app(
+    test_db: TestDatabase, owner_engine: Engine, tmp_path: Path
+) -> Iterator[FastAPI]:
+    application = create_app(make_settings(test_db, data_dir=tmp_path / "data"))
     yield application
     application.state.database.dispose()
 
