@@ -280,7 +280,7 @@ export function CvStep({
           {t.keywords.length > 0 && (
             <ul aria-label="Keywords from the posting" className="flex flex-wrap gap-1.5">
               {t.keywords.map((k) => (
-                <li key={k.skill}><Pill tone="neutral">{k.skill}{k.count > 1 ? ` ×${k.count}` : ''}</Pill></li>
+                <li key={k.skill}><Pill tone="neutral">{k.skill}{k.count > 1 ? ` Ã—${k.count}` : ''}</Pill></li>
               ))}
             </ul>
           )}

@@ -250,7 +250,7 @@ export default function ProfilePage() {
         <div role="tabpanel" id="panel-cv" aria-labelledby="tab-cv"><CvSection /></div>
       ) : (
         <div role="tabpanel" id="panel-facts" aria-labelledby="tab-facts" className="space-y-4">
-          {profile.isPending && <p role="status" className="text-sm text-muted-foreground">Loading profile…</p>}
+          {profile.isPending && <p role="status" className="text-sm text-muted-foreground">Loading profileâ€¦</p>}
           {profile.isError && <p role="alert" className="text-sm text-destructive">Could not load your profile.</p>}
           {profile.data && <ProfileEditor key={profile.data.updated_at} profile={profile.data} />}
           {profile.data && <Versions />}

@@ -9,7 +9,8 @@ export function mockApi(routes: Record<string, Handler | Response | object | nul
     const request = input instanceof Request ? input : new Request(new URL(input, 'http://localhost'), init)
     const key = `${request.method} ${new URL(request.url).pathname}`
     const text = request.method === 'GET' ? '' : await request.clone().text()
-    calls.push({ key, body: text ? JSON.parse(text) : undefined })
+    const isJson = (request.headers.get('content-type') ?? '').includes('json')
+    calls.push({ key, body: text ? (isJson ? JSON.parse(text) : text) : undefined })
     const route = routes[key]
     if (route === undefined) return Response.json({ title: `Unmocked ${key}`, status: 500 }, { status: 500 })
     if (typeof route === 'function') return route(request)
