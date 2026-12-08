@@ -49,8 +49,9 @@ export interface paths {
         put?: never;
         /**
          * Setup
-         * @description First-run only: create the owner account (and sign in). Rejected with
-         *     409 as soon as any user exists.
+         * @description First-run only: create the owner account (and sign in). Requires the
+         *     one-time ``setup_token`` printed to the server console at startup (403 if
+         *     wrong). Rejected with 409 as soon as any user exists.
          */
         post: operations["setup_owner"];
         delete?: never;
@@ -70,7 +71,8 @@ export interface paths {
         put?: never;
         /**
          * Register
-         * @description Self-registration; only when ``REGISTRATION_MODE=open`` (default closed).
+         * @description Self-registration; only when ``REGISTRATION_MODE=open``, which is
+         *     allowed in development/test only (default closed). Rate-limited per IP.
          */
         post: operations["register"];
         delete?: never;
@@ -90,6 +92,28 @@ export interface paths {
         put?: never;
         /** Login */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change the signed-in user's password. Every session of the user is
+         *     revoked (other browsers are signed out); this browser gets a fresh session
+         *     cookie. 400 if ``current_password`` is wrong.
+         */
+        post: operations["change_password"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1067,6 +1091,19 @@ export interface components {
              */
             password: string;
         };
+        /** PasswordChangeRequest */
+        PasswordChangeRequest: {
+            /**
+             * Current Password
+             * Format: password
+             */
+            current_password: string;
+            /**
+             * New Password
+             * Format: password
+             */
+            new_password: string;
+        };
         /** Problem */
         Problem: {
             /**
@@ -1323,6 +1360,11 @@ export interface components {
              * @default UTC
              */
             timezone: string;
+            /**
+             * Setup Token
+             * Format: password
+             */
+            setup_token: string;
         };
         /** SkillItem */
         SkillItem: {
@@ -1674,6 +1716,15 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -1743,6 +1794,15 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     login: {
@@ -1765,6 +1825,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Unauthorized */

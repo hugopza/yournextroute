@@ -24,6 +24,7 @@ test('shows the first-run setup screen when setup is required, and signs in afte
   renderRoot()
 
   expect(await screen.findByRole('heading', { name: 'Welcome to yourNextRoute' })).toBeVisible()
+  await typing.type(screen.getByLabelText('Setup token'), 'fictional-setup-token')
   await typing.type(screen.getByLabelText('Display name'), 'Alex Example')
   await typing.type(screen.getByLabelText('Email'), 'alex@example.test')
   await typing.type(screen.getByLabelText('Password'), 'correct horse battery')
@@ -39,7 +40,7 @@ test('shows the first-run setup screen when setup is required, and signs in afte
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   expect(api.callsTo('POST /api/v1/auth/setup')[0].body).toMatchObject({
-    email: 'alex@example.test', display_name: 'Alex Example',
+    email: 'alex@example.test', display_name: 'Alex Example', setup_token: 'fictional-setup-token',
   })
   expect(screen.getByTestId('user-menu')).toHaveTextContent('Alex Example')
 })

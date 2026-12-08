@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { fieldErrors } from '@/api/client'
-import { useSettings, useUpdateSettings } from '@/api/hooks'
+import { useChangePassword, useSettings, useUpdateSettings } from '@/api/hooks'
+import { ApiError } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, Field, SelectInput, TextInput } from '@/components/ui/controls'
 import { setTheme, themes, type Theme } from '@/lib/theme'
@@ -81,6 +82,59 @@ function SettingsForm({ settings }: { settings: Schemas['SettingsOut'] }) {
   )
 }
 
+const MIN_PASSWORD_LENGTH = 10
+
+function PasswordForm() {
+  const change = useChangePassword()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [touched, setTouched] = useState(false)
+  const server = fieldErrors(change.error)
+  const wrongCurrent = change.error instanceof ApiError && change.error.status === 400
+  const errors = {
+    current: wrongCurrent ? 'Current password is incorrect.' : server.current_password,
+    next: touched && next.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters.` : server.new_password,
+    confirm: touched && confirm !== next ? 'Passwords do not match.' : undefined,
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    setTouched(true)
+    if (next.length < MIN_PASSWORD_LENGTH || confirm !== next) return
+    change.mutate(
+      { current_password: current, new_password: next },
+      {
+        onSuccess: () => {
+          setCurrent(''); setNext(''); setConfirm(''); setTouched(false)
+          toastSuccess('Password changed', 'Other sessions were signed out.')
+        },
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 429) toastError('Too many attempts', 'Wait a few minutes and try again.')
+        },
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-lg border border-border p-4" noValidate aria-label="Change password">
+      <h2 className="text-base font-semibold leading-6">Password</h2>
+      <Field label="Current password" error={errors.current}>
+        {(a11y) => <TextInput {...a11y} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="New password" error={errors.next} hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+          {(a11y) => <TextInput {...a11y} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
+        </Field>
+        <Field label="Confirm new password" error={errors.confirm}>
+          {(a11y) => <TextInput {...a11y} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
+        </Field>
+      </div>
+      <Button type="submit" disabled={change.isPending || !current || !next}>{change.isPending ? 'Changing…' : 'Change password'}</Button>
+    </form>
+  )
+}
+
 export default function SettingsPage() {
   const settings = useSettings()
   return (
@@ -89,6 +143,7 @@ export default function SettingsPage() {
       {settings.isPending && <p role="status" className="text-sm text-muted-foreground">Loading settings…</p>}
       {settings.isError && <p role="alert" className="text-sm text-destructive">Could not load settings.</p>}
       {settings.data && <SettingsForm key={settings.data.updated_at} settings={settings.data} />}
+      <PasswordForm />
     </div>
   )
 }

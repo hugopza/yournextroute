@@ -256,3 +256,10 @@ export function useSyncAll() {
     onSettled: () => refreshCatalog(qc),
   })
 }
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (body: Schemas['PasswordChangeRequest']) =>
+      unwrap(await api.POST('/api/v1/auth/password', { body })),
+  })
+}

@@ -156,3 +156,24 @@ test('settings load from the API and save a partial update', async () => {
   expect(await screen.findByText('Settings saved')).toBeVisible()
   expect(api.callsTo('PATCH /api/v1/settings')[0].body).toMatchObject({ followup_days: 10, ai_monthly_budget_microusd: 5_000_000, theme: 'light' })
 })
+
+test('password change: wrong current password shows an error, success clears the form', async () => {
+  const settings = { theme: 'light', followup_days: 7, sync_interval_hours: 6, ai_enabled: false, ai_monthly_budget_microusd: 0, updated_at: '2026-12-08T10:00:00Z' }
+  let calls = 0
+  const api = mockApi(routes({
+    'GET /api/v1/settings': settings,
+    'POST /api/v1/auth/password': () => (++calls === 1 ? problem(400, 'Current password is incorrect.') : new Response(null, { status: 204 })),
+  }))
+  const typing = userEvent.setup()
+  renderRoot('/settings')
+  const form = await screen.findByRole('form', { name: 'Change password' })
+  await typing.type(within(form).getByLabelText('Current password'), 'wrong-password')
+  await typing.type(within(form).getByLabelText('New password'), 'fictional new pass')
+  await typing.type(within(form).getByLabelText('Confirm new password'), 'fictional new pass')
+  await typing.click(within(form).getByRole('button', { name: 'Change password' }))
+  expect(await within(form).findByText('Current password is incorrect.')).toBeVisible()
+  await typing.click(within(form).getByRole('button', { name: 'Change password' }))
+  expect(await screen.findByText('Password changed')).toBeVisible()
+  expect(within(form).getByLabelText('Current password')).toHaveValue('')
+  expect(api.callsTo('POST /api/v1/auth/password')[1].body).toMatchObject({ current_password: 'wrong-password', new_password: 'fictional new pass' })
+})
