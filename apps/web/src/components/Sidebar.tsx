@@ -1,6 +1,7 @@
-import { Compass, Info } from 'lucide-react'
+import { Compass, Info, LogOut } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { ApiStatus } from '@/components/ApiStatus'
+import { useAuth } from '@/auth/context'
 import { pages, type PageDef } from '@/lib/pages'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,7 @@ function NavItem({ page, collapsed }: { page: PageDef; collapsed: boolean }) {
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const main = pages.filter((page) => page.group === 'main')
   const bottom = pages.filter((page) => page.group === 'bottom')
+  const auth = useAuth()
 
   return (
     <aside
@@ -56,6 +58,25 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
             <span>Local mode: sync runs only while the app is open</span>
           )}
         </p>
+        {auth && (
+          <div className={cn('flex items-center gap-2 border-t border-sidebar-border pt-2', collapsed && 'justify-center')}>
+            {!collapsed && (
+              <div className="min-w-0 flex-1" data-testid="user-menu">
+                <p className="truncate text-sm font-medium">{auth.user.display_name ?? auth.user.email}</p>
+                {auth.user.display_name && <p className="truncate text-meta text-muted-foreground">{auth.user.email}</p>}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={auth.logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LogOut className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <div className={cn('border-t border-sidebar-border pt-2', collapsed && 'flex justify-center')}>
           <ApiStatus compact={collapsed} />
         </div>
