@@ -25,6 +25,7 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 | T-102 | ATS connectors: contract, Greenhouse + Ashby adapters, normalization, dedup keys, safe HTTP fetcher; pure module, no DB | Codex (gpt-6.2-sol, medium) | apps/api/app/modules/connectors/**, apps/api/tests/connectors/** | feat/connectors | review |
 | T-103 | Web design system + shell per UX.md: tokens, sidebar, cmd palette, toasts, local-mode indicator, shared table/pill/badge/empty-state components | Claude subagent (Sonnet) | apps/web/** | feat/web-shell | done |
 | T-104 | Irish startups dataset (verified info, ATS, published contacts) for a "Startups" section | Claude subagent (Sonnet) | private/startups_ie.json (local only), docs/research/STARTUPS_IE.md | main | done |
+| T-105 | Fix connectors review findings (dedup false merges, Ashby plain text, hidden-tag recovery, raw HTML, URL canonicalization, transport reuse, graduate hint, real TLS test) | Codex (gpt-6.2-sol, medium); reviewed by Claude Opus | apps/api/app/modules/connectors/**, tests/connectors/** | fix/connectors-review | running |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
 
