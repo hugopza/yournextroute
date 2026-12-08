@@ -1,13 +1,14 @@
-import { Bookmark, EyeOff, Undo2 } from 'lucide-react'
+import { Bookmark, EyeOff, Send, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useJob, useUpdateJobState } from '@/api/hooks'
+import { useCreateApplication, useJob, useUpdateJobState } from '@/api/hooks'
 import type { Schemas } from '@/api/client'
 import { Drawer, ExternalLink } from '@/components/Drawer'
 import { SourceBadge } from '@/components/Badges'
 import { Button, Field, TextArea } from '@/components/ui/controls'
 import { descriptionText, formatDate, formatDateTime, safeHref } from '@/lib/format'
 import { toastError, toastSuccess } from '@/lib/toast'
+import { useLogSentDialog } from '@/pages/applications/LogSentContext'
 import { SeniorityHint, StateBadge } from '@/pages/jobs/badges'
 
 type Job = Schemas['JobDetail']
@@ -23,6 +24,8 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
 
 function JobBody({ job }: { job: Job }) {
   const update = useUpdateJobState(job.id)
+  const createApplication = useCreateApplication()
+  const logSent = useLogSentDialog()
   const [notes, setNotes] = useState(job.notes ?? '')
   const text = descriptionText(job)
   const applyHref = safeHref(job.apply_url) ?? safeHref(job.canonical_url)
@@ -51,6 +54,37 @@ function JobBody({ job }: { job: Job }) {
           <Button variant="ghost" onClick={() => setState('new', 'Job unsaved')} disabled={update.isPending}>Unsave</Button>
         )}
         <StateBadge state={job.state} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={createApplication.isPending}
+          onClick={() =>
+            createApplication.mutate(
+              { job_id: job.id, status: 'saved', idempotency_key: crypto.randomUUID() },
+              {
+                onSuccess: (result) =>
+                  toastSuccess(result.created_application ? 'Saved to applications' : 'Already in your applications', job.company_name ?? undefined),
+                onError: (error) => toastError('Could not save to applications', error.message),
+              },
+            )
+          }
+        >
+          <Bookmark className="size-4" aria-hidden="true" /> Save to applications
+        </Button>
+        <Button
+          onClick={() =>
+            logSent({
+              jobId: job.id,
+              jobTitle: job.title,
+              companyId: job.company_id ?? undefined,
+              companyName: job.company_name ?? undefined,
+            })
+          }
+        >
+          <Send className="size-4" aria-hidden="true" /> Log sent
+        </Button>
       </div>
 
       <dl className="grid grid-cols-2 gap-3">

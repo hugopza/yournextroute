@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
+import { emptyOverview } from '@/test/fixtures'
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -21,6 +22,7 @@ beforeEach(() => {
       const url = new URL(input instanceof Request ? input.url : input, 'http://localhost')
       if (url.pathname === '/api/v1/jobs' || url.pathname === '/api/v1/companies') return Response.json({ items: [], next_cursor: null })
       if (url.pathname === '/api/v1/sources') return Response.json({ items: [] })
+      if (url.pathname === '/api/v1/overview') return Response.json(emptyOverview)
       return Response.json({ status: 'ok', version: '0.1.0' })
     }),
   )
@@ -118,4 +120,11 @@ test('g then t navigates to Startups', () => {
   fireEvent.keyDown(document.body, { key: 'g' })
   fireEvent.keyDown(document.body, { key: 't' })
   expect(screen.getByRole('heading', { level: 1, name: 'Startups' })).toBeVisible()
+})
+
+test('the Log application quick action opens the Log sent dialog', async () => {
+  renderApp()
+  fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /Log application/ }))
+  expect(await screen.findByRole('dialog', { name: 'Log application sent' })).toBeVisible()
 })

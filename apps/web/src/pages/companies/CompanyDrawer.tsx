@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useCompany, useJobs, useUpdateCompanyState } from '@/api/hooks'
@@ -8,6 +8,7 @@ import { Drawer, ExternalLink } from '@/components/Drawer'
 import { Button, Field, TextArea } from '@/components/ui/controls'
 import { safeHref } from '@/lib/format'
 import { toastError, toastSuccess } from '@/lib/toast'
+import { useLogSentDialog } from '@/pages/applications/LogSentContext'
 import { ContactsSection } from '@/pages/companies/ContactsSection'
 
 type Company = Schemas['CompanyDetail']
@@ -43,6 +44,7 @@ function OpenJobs({ company }: { company: Company }) {
 
 function CompanyBody({ company }: { company: Company }) {
   const update = useUpdateCompanyState(company.id)
+  const logSent = useLogSentDialog()
   const [notes, setNotes] = useState(company.notes ?? '')
   const links = [
     ['Website', safeHref(company.website)],
@@ -65,6 +67,9 @@ function CompanyBody({ company }: { company: Company }) {
         <Button variant={company.watching ? 'secondary' : 'primary'} onClick={toggleWatch} disabled={update.isPending}>
           {company.watching ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
           {company.watching ? 'Stop watching' : 'Watch'}
+        </Button>
+        <Button variant="secondary" onClick={() => logSent({ companyId: company.id, companyName: company.name })}>
+          <Send className="size-4" aria-hidden="true" /> Log spontaneous application
         </Button>
         {company.is_startup && <Pill tone="ai">Startup</Pill>}
         {company.stage && <Pill tone="neutral">{company.stage}</Pill>}

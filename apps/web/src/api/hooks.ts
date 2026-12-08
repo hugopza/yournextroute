@@ -11,6 +11,11 @@ export const keys = {
   job: (id: string) => ['jobs', 'detail', id] as const,
   companies: ['companies'] as const,
   company: (id: string) => ['companies', 'detail', id] as const,
+  applications: ['applications'] as const,
+  application: (id: string) => ['applications', 'detail', id] as const,
+  followUps: ['follow-ups'] as const,
+  overview: ['overview'] as const,
+  contacts: (companyId: string) => ['contacts', companyId] as const,
   sources: ['sources'] as const,
   runs: (id: string) => ['sources', 'runs', id] as const,
 }
@@ -116,9 +121,10 @@ export type JobFilters = {
 
 export const PAGE_SIZE = 50
 
-export const useJobs = (filters: JobFilters) =>
+export const useJobs = (filters: JobFilters, enabled = true) =>
   useInfiniteQuery({
     queryKey: [...keys.jobs, 'list', filters],
+    enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
       unwrap(await api.GET('/api/v1/jobs', { params: { query: { ...filters, cursor: pageParam, limit: PAGE_SIZE } } })),
@@ -263,3 +269,201 @@ export function useChangePassword() {
       unwrap(await api.POST('/api/v1/auth/password', { body })),
   })
 }
+
+// ---- Applications ----
+
+export type ApplicationStatusValue = Schemas['ApplicationSummary']['status']
+export type ApplicationChannel = Schemas['ApplicationSummary']['channels'][number]
+
+export type ApplicationFilters = {
+  status?: ApplicationStatusValue[]
+  kind?: 'posted' | 'spontaneous'
+  channel?: ApplicationChannel
+  has_open_follow_up?: boolean
+  company_id?: string
+  q?: string
+  sort?: 'last_activity' | 'created' | 'applied' | 'company' | 'status'
+}
+
+/** Drops undefined values and empty arrays so the query string stays minimal. */
+function cleanFilters(filters: ApplicationFilters) {
+  return Object.fromEntries(
+    Object.entries(filters).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)),
+  ) as ApplicationFilters
+}
+
+export function applicationsExportUrl(filters: ApplicationFilters): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(cleanFilters(filters))) {
+    if (key === 'sort') continue
+    for (const v of Array.isArray(value) ? value : [value]) query.append(key, String(v))
+  }
+  const qs = query.toString()
+  return `/api/v1/applications/export.csv${qs ? `?${qs}` : ''}`
+}
+
+export const useApplications = (filters: ApplicationFilters, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: [...keys.applications, 'list', cleanFilters(filters)],
+    enabled,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET('/api/v1/applications', {
+          params: { query: { ...cleanFilters(filters), cursor: pageParam, limit: PAGE_SIZE } },
+        }),
+      ),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+
+export const useBoard = (filters: ApplicationFilters, enabled = true) =>
+  useQuery({
+    queryKey: [...keys.applications, 'board', cleanFilters(filters)],
+    enabled,
+    queryFn: async () => unwrap(await api.GET('/api/v1/applications/board', { params: { query: cleanFilters(filters) } })),
+  })
+
+export const useApplication = (id: string | null) =>
+  useQuery({
+    queryKey: keys.application(id ?? ''),
+    enabled: id !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/applications/{application_id}', { params: { path: { application_id: id! } } })),
+  })
+
+/** Applications, overview numbers and follow-ups all derive from the same events. */
+function refreshApplications(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: keys.applications })
+  void qc.invalidateQueries({ queryKey: keys.followUps })
+  void qc.invalidateQueries({ queryKey: keys.overview })
+}
+
+export function useCreateApplication() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['ApplicationCreate']) => unwrap(await api.POST('/api/v1/applications', { body })),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useLogSent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['LogSent']) => unwrap(await api.POST('/api/v1/applications/log-sent', { body })),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useUpdateApplication(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['ApplicationUpdate']) =>
+      unwrap(await api.PATCH('/api/v1/applications/{application_id}', { params: { path: { application_id: id } }, body })),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useChangeStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: ApplicationStatusValue }) =>
+      unwrap(
+        await api.POST('/api/v1/applications/{application_id}/status', {
+          params: { path: { application_id: id } },
+          body: { status, idempotency_key: crypto.randomUUID() },
+        }),
+      ),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useAddEvent(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['EventCreate']) =>
+      unwrap(await api.POST('/api/v1/applications/{application_id}/events', { params: { path: { application_id: id } }, body })),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useUndoEvent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ applicationId, eventId }: { applicationId: string; eventId: string }) =>
+      unwrap(
+        await api.POST('/api/v1/applications/{application_id}/events/{event_id}/undo', {
+          params: { path: { application_id: applicationId, event_id: eventId } },
+        }),
+      ),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+/** Contacts of a company; used by Log sent and the application drawer. */
+export const useCompanyContacts = (companyId: string | null) =>
+  useQuery({
+    queryKey: keys.contacts(companyId ?? ''),
+    enabled: companyId !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/contacts', { params: { query: { company_id: companyId!, limit: 100 } } })),
+  })
+
+export function useAttachContact(applicationId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['ContactAttach']) =>
+      unwrap(
+        await api.POST('/api/v1/applications/{application_id}/contacts', {
+          params: { path: { application_id: applicationId } },
+          body,
+        }),
+      ),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export function useDetachContact(applicationId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (contactId: string) =>
+      unwrap(
+        await api.DELETE('/api/v1/applications/{application_id}/contacts/{contact_id}', {
+          params: { path: { application_id: applicationId, contact_id: contactId } },
+        }),
+      ),
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+// ---- Follow-ups and overview ----
+
+export const useFollowUps = (due: 'overdue' | 'due' | 'upcoming' | 'all' = 'all') =>
+  useQuery({
+    queryKey: [...keys.followUps, due],
+    queryFn: async () => unwrap(await api.GET('/api/v1/follow-ups', { params: { query: { status: 'open', due, limit: 100 } } })),
+  })
+
+export function useFollowUpAction() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (
+      action: { id: string; type: 'complete' | 'cancel' } | { id: string; type: 'snooze'; days: number },
+    ) => {
+      const path = { params: { path: { follow_up_id: action.id } } }
+      if (action.type === 'snooze') {
+        return unwrap(await api.POST('/api/v1/follow-ups/{follow_up_id}/snooze', { ...path, body: { days: action.days } }))
+      }
+      if (action.type === 'complete') return unwrap(await api.POST('/api/v1/follow-ups/{follow_up_id}/complete', path))
+      return unwrap(await api.POST('/api/v1/follow-ups/{follow_up_id}/cancel', path))
+    },
+    onSuccess: () => refreshApplications(qc),
+  })
+}
+
+export type OverviewPeriod = '7d' | '30d' | '90d'
+
+export const useOverview = (period: OverviewPeriod) =>
+  useQuery({
+    queryKey: [...keys.overview, period],
+    queryFn: async () => unwrap(await api.GET('/api/v1/overview', { params: { query: { period } } })),
+  })

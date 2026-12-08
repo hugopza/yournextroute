@@ -8,26 +8,15 @@ import { TopBar } from '@/components/TopBar'
 import { Toaster } from '@/components/ui/sonner'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed'
-import { pages } from '@/lib/pages'
 import { useApplyTheme } from '@/lib/theme'
-import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import ApplicationsPage from '@/pages/ApplicationsPage'
+import { LogSentProvider } from '@/pages/applications/LogSentContext'
+import OverviewPage from '@/pages/OverviewPage'
 import CompaniesPage from '@/pages/CompaniesPage'
 import JobsPage from '@/pages/JobsPage'
 import ProfilePage from '@/pages/ProfilePage'
 import SettingsPage from '@/pages/SettingsPage'
 import SourcesPage from '@/pages/SourcesPage'
-
-/** What each screen will show once its feature lands. No fake rows. */
-const emptyContent: Record<string, { title: string; description: string }> = {
-  '/': {
-    title: 'Your overview will appear here',
-    description: 'New matches, pending follow-ups, replies and sync status will be summarised here once jobs and applications exist.',
-  },
-  '/applications': {
-    title: 'No applications yet',
-    description: 'Your applications will appear here, tracked from Saved through Sent, Replied and Interview to Offer.',
-  },
-}
 
 export default function App() {
   useApplyTheme()
@@ -37,6 +26,7 @@ export default function App() {
   useShortcuts(toggleSidebar)
 
   return (
+    <LogSentProvider>
     <div className="flex h-dvh">
       <a
         href="#main-content"
@@ -49,27 +39,14 @@ export default function App() {
         <TopBar sidebarCollapsed={collapsed} onToggleSidebar={toggleSidebar} onOpenPalette={openPalette} />
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6">
           <Routes>
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/applications" element={<ApplicationsPage />} />
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/startups" element={<CompaniesPage startups />} />
             <Route path="/sources" element={<SourcesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            {pages.filter(({ path }) => path in emptyContent).map(({ path, title, icon, description }) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  <PlaceholderPage
-                    title={title}
-                    description={description}
-                    icon={icon}
-                    emptyTitle={emptyContent[path].title}
-                    emptyDescription={emptyContent[path].description}
-                  />
-                }
-              />
-            ))}
             <Route
               path="*"
               element={
@@ -85,5 +62,6 @@ export default function App() {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <Toaster />
     </div>
+    </LogSentProvider>
   )
 }
