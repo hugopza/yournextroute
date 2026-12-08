@@ -217,12 +217,12 @@ def test_log_sent_is_idempotent(client: TestClient, company: str, job: str) -> N
     app = detail(client, items[0]["id"])
     assert sum(e["type"] == "sent" for e in app["events"]) == 1
     assert len(app["follow_ups"]) == 1
-    # The same key for a different action is a conflict.
+    # The same key for a different action is rejected.
     reuse = client.post(
         f"/api/v1/applications/{items[0]['id']}/events",
         json={"type": "note", "text": "x", "idempotency_key": "dbl-click-0001"},
     )
-    assert reuse.status_code == 409
+    assert reuse.status_code == 422
 
 
 def test_log_sent_reuses_active_application_and_supports_multiple_contacts(

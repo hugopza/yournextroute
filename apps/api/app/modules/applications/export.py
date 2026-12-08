@@ -1,13 +1,16 @@
 """CSV export of applications.
 
-Spreadsheet formula injection: any cell starting with ``=``, ``+``, ``-``,
-``@``, a tab or a carriage return is prefixed with a single quote so
-spreadsheet apps treat it as text (OWASP CSV injection guidance). Company
+Spreadsheet formula injection: a cell whose first character -- after NFKC
+normalisation (a full-width equals sign becomes ``=``) and after skipping
+leading spaces -- is ``=``, ``+``, ``-``, ``@``, tab, CR or LF is prefixed
+with a single quote so spreadsheet apps treat it as text (OWASP CSV
+injection guidance). The original text is kept after the quote. Company
 names, notes and job titles come from untrusted sources.
 """
 
 import csv
 import io
+import unicodedata
 from collections import defaultdict
 from datetime import datetime
 
@@ -18,7 +21,7 @@ from app.modules.applications.repo import ApplicationFilters, ApplicationRepo
 from app.modules.companies.models import Contact
 
 EXPORT_LIMIT = 10_000
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 HEADER = (
     "id",
     "company",
@@ -43,7 +46,8 @@ def safe_cell(value: object) -> str:
     if value is None:
         return ""
     text = value.isoformat() if isinstance(value, datetime) else str(value)
-    if text.startswith(FORMULA_PREFIXES):
+    normalised = unicodedata.normalize("NFKC", text)
+    if normalised.lstrip(" ").startswith(FORMULA_PREFIXES):
         return "'" + text
     return text
 

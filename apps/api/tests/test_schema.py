@@ -53,6 +53,7 @@ def test_every_table_with_user_id_has_rls_and_owner_policy(
         "application_contact",
         "application_event",
         "follow_up_task",
+        "idempotency_request",
     } <= tables
     for name, rls_enabled, policies, policies_scoped in rows:
         assert rls_enabled, f"{name}: row level security is not enabled"

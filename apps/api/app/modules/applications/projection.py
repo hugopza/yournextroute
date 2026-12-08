@@ -18,7 +18,7 @@ The projection is rebuilt from non-reverted events in
 ``(occurred_at, recorded_at, id)`` order.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -111,6 +111,21 @@ def implied_status(current: str, event_type: str, origin: str) -> str | None:
     return target
 
 
+SIGNAL_SENT = "sent"
+SIGNAL_REPLY = "reply"
+SIGNAL_INTERVIEW = "interview"
+_EVENT_SIGNALS = {
+    "sent": SIGNAL_SENT,
+    "reply_human": SIGNAL_REPLY,
+    "interview_scheduled": SIGNAL_INTERVIEW,
+}
+_STATUS_SIGNALS = {
+    "sent": SIGNAL_SENT,
+    "replied": SIGNAL_REPLY,
+    "interview": SIGNAL_INTERVIEW,
+}
+
+
 @dataclass(frozen=True)
 class Projection:
     status: str
@@ -118,15 +133,29 @@ class Projection:
     applied_at: datetime | None
     last_human_reply_at: datetime | None
     last_activity_at: datetime | None
+    # (event index, signal) for every sent / human reply / interview signal:
+    # an event of that type, or an *effective* transition into the matching
+    # status. Overview metrics and follow-ups use these, so a status change
+    # that a rebuild ignores never counts.
+    signals: tuple[tuple[int, str], ...] = ()
 
 
-def project(events: Iterable[EventLike]) -> Projection:
-    """Fold non-reverted events (already ordered) into the projection."""
+def project(events: Sequence[EventLike]) -> Projection:
+    """Fold non-reverted events (already ordered) into the projection.
+
+    The ``created`` event initialises the projection whatever its position,
+    so a backdated event recorded after creation (e.g. "sent yesterday" on an
+    application created today) is applied on top of it, never overwritten."""
     status, status_origin = "saved", "manual"
+    for event in events:
+        if event.type == "created" and event.to_status:
+            status, status_origin = event.to_status, event.origin
+            break
     applied_at: datetime | None = None
     last_reply: datetime | None = None
     last_activity: datetime | None = None
-    for event in events:
+    signals: list[tuple[int, str]] = []
+    for i, event in enumerate(events):
         if event.type == "reverted":
             continue
         last_activity = (
@@ -134,19 +163,21 @@ def project(events: Iterable[EventLike]) -> Projection:
             if last_activity is None
             else max(last_activity, event.occurred_at)
         )
-        if event.type == "created" and event.to_status:
-            status, status_origin = event.to_status, event.origin
+        new_status: str | None = None
+        if event.type == "created":
+            pass
         elif event.type == "status_changed" and event.to_status:
             if status_change_allowed(status, event.to_status, event.origin):
-                status, status_origin = event.to_status, event.origin
+                new_status = event.to_status
         else:
-            target = implied_status(status, event.type, event.origin)
-            if target is not None:
-                status, status_origin = target, event.origin
-        if event.type == "sent" or (
-            event.type == "status_changed" and event.to_status == "sent"
-        ):
-            if applied_at is None or event.occurred_at < applied_at:
+            new_status = implied_status(status, event.type, event.origin)
+        event_signal = _EVENT_SIGNALS.get(event.type)
+        status_signal = _STATUS_SIGNALS.get(new_status or "")
+        if new_status is not None:
+            status, status_origin = new_status, event.origin
+        for signal in dict.fromkeys(x for x in (event_signal, status_signal) if x):
+            signals.append((i, signal))
+            if signal == SIGNAL_SENT and applied_at is None:
                 applied_at = event.occurred_at
         if event.type == "reply_human":
             last_reply = (
@@ -154,38 +185,38 @@ def project(events: Iterable[EventLike]) -> Projection:
                 if last_reply is None
                 else max(last_reply, event.occurred_at)
             )
-    return Projection(status, status_origin, applied_at, last_reply, last_activity)
+    return Projection(
+        status, status_origin, applied_at, last_reply, last_activity, tuple(signals)
+    )
 
 
 @dataclass(frozen=True)
 class FollowUpDecision:
-    """Whether an open follow-up should exist and for which ``sent`` event."""
+    """Whether an open follow-up should exist and for which event."""
 
     want_open: bool
-    sent_event_index: int | None  # index into the events sequence
+    sent_event_index: int | None  # index of the anchoring sent signal
     reason: str | None  # why it should not be open (cancel_reason)
 
 
-def follow_up_decision(events: Sequence[EventLike], status: str) -> FollowUpDecision:
-    """An open follow-up exists for the latest non-reverted ``sent`` event
-    while the application is waiting for an answer: status ``sent``, or
-    ``replied`` where the reply came before that latest message and nothing
-    answered it yet (a new outbound message after a reply). Otherwise it is cancelled with a
-    reason. ``events`` must already exclude reverted events."""
-    latest_sent: int | None = None
-    for i, event in enumerate(events):
-        if event.type == "sent":
-            latest_sent = i
-    if latest_sent is None:
+def follow_up_decision(
+    events: Sequence[EventLike], proj: Projection
+) -> FollowUpDecision:
+    """An open follow-up exists for the latest sent signal (a ``sent`` event
+    or an effective move to Sent) while the application waits for an answer:
+    status ``sent``, or ``replied`` where the reply came before that latest
+    message and nothing answered it yet (a new outbound message after a
+    reply). Otherwise it is cancelled with a reason. ``events`` must already
+    exclude reverted events and be the sequence ``proj`` was built from."""
+    status = proj.status
+    sent_indices = [i for i, sig in proj.signals if sig == SIGNAL_SENT]
+    if not sent_indices:
         return FollowUpDecision(False, None, "sent_reverted")
-    sent_at = events[latest_sent].occurred_at
-    answers = [
-        e.occurred_at
-        for e in events
-        if e.type in ("reply_human", "interview_scheduled")
-    ]
-    answered_after = any(at >= sent_at for at in answers)
-    answered_before = any(at < sent_at for at in answers)
+    latest_sent = sent_indices[-1]
+    # Events are in projection order, so indices order them in time.
+    answers = [i for i, sig in proj.signals if sig in (SIGNAL_REPLY, SIGNAL_INTERVIEW)]
+    answered_after = any(i > latest_sent for i in answers)
+    answered_before = any(i < latest_sent for i in answers)
     if status == "sent" or (
         status == "replied" and answered_before and not answered_after
     ):

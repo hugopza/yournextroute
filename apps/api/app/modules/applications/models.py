@@ -154,6 +154,21 @@ class ApplicationEvent(IdMixin, Base):
             ["application_event.user_id", "application_event.id"],
             name="fk_application_event_reverts_same_user",
         ),
+        UniqueConstraint(
+            "user_id",
+            "application_id",
+            "id",
+            name="uq_application_event_user_id_application_id_id",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "application_id", "reverts_event_id"],
+            [
+                "application_event.user_id",
+                "application_event.application_id",
+                "application_event.id",
+            ],
+            name="fk_application_event_reverts_same_application",
+        ),
         Index(
             "ix_application_event_application_id_occurred_at",
             "application_id",
@@ -218,6 +233,24 @@ class FollowUpTask(IdMixin, TimestampMixin, Base):
             ["application_event.user_id", "application_event.id"],
             name="fk_follow_up_task_cancelled_by_event_same_user",
         ),
+        ForeignKeyConstraint(
+            ["user_id", "application_id", "source_event_id"],
+            [
+                "application_event.user_id",
+                "application_event.application_id",
+                "application_event.id",
+            ],
+            name="fk_follow_up_task_source_event_id_same_application",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "application_id", "cancelled_by_event_id"],
+            [
+                "application_event.user_id",
+                "application_event.application_id",
+                "application_event.id",
+            ],
+            name="fk_follow_up_task_cancelled_by_event_id_same_application",
+        ),
         Index(
             "uq_follow_up_task_open_application",
             "application_id",
@@ -249,4 +282,36 @@ class FollowUpTask(IdMixin, TimestampMixin, Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-__all__ = ["Application", "ApplicationContact", "ApplicationEvent", "FollowUpTask"]
+class IdempotencyRequest(IdMixin, Base):
+    """A reserved client idempotency key with the fingerprint of the request
+    that claimed it and the result to replay."""
+
+    __tablename__ = "idempotency_request"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        ForeignKeyConstraint(
+            ["user_id", "application_id"],
+            ["application.user_id", "application.id"],
+            ondelete="CASCADE",
+            name="fk_idempotency_request_application_same_user",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = _uid()
+    key: Mapped[str] = mapped_column(String(100), nullable=False)
+    scope: Mapped[str] = mapped_column(String(64), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    application_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+__all__ = [
+    "Application",
+    "ApplicationContact",
+    "ApplicationEvent",
+    "FollowUpTask",
+    "IdempotencyRequest",
+]

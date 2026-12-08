@@ -2,9 +2,15 @@
 
 Periods are rolling windows ending now: ``7d`` = [now - 7 days, now), compared
 with the preceding window of equal length; ``all`` has no start and no
-comparison. All counts are derived from **non-reverted events** (an event is
-reverted when a ``reverted`` event points at it), never from the current
-status, so they stay consistent after an undo. Event time = ``occurred_at``.
+comparison. Application metrics are derived from the **same projection**
+that computes the status (:func:`app.modules.applications.projection.project`
+over non-reverted events), never from the current status column: a signal is
+an event of the given type or an *effective* transition into the matching
+status. A status change the projection ignores (e.g. an automatic Replied
+invalidated by undoing Sent) therefore never counts, and the numbers stay
+consistent after an undo. Event time = ``occurred_at``. The projection runs
+in Python over the user's events (one query); fine for a personal CRM, to be
+materialised if event volumes grow.
 
 Definitions:
 
@@ -14,17 +20,17 @@ Definitions:
   arrives later.)
 * ``applications_sent``: applications whose **first** sent signal falls in the
   period, counted once per application regardless of contacts, channels or
-  later messages. Sent signal = a ``sent`` event or a manual
-  ``status_changed`` to ``sent``.
+  later messages. Sent signal = a ``sent`` event or an effective move to
+  Sent (which also schedules the follow-up).
 * ``human_replies``: applications whose first human reply falls in the
-  period. Human reply = a ``reply_human`` event or a ``status_changed`` to
-  ``replied``. ``reply_auto`` (automatic acknowledgements) and ``bounce`` are
+  period. Human reply = a ``reply_human`` event or an effective move to
+  Replied. ``reply_auto`` (automatic acknowledgements) and ``bounce`` are
   never counted.
 * ``interviews``: applications whose first interview signal falls in the
-  period (an ``interview_scheduled`` event or a ``status_changed`` to
-  ``interview``).
-* ``companies_contacted``: distinct companies with at least one sent signal in
-  the period (any, not only the first). Shown separately: two applications at
+  period (an ``interview_scheduled`` event or an effective move to
+  Interview).
+* ``companies_contacted``: distinct companies with at least one sent signal
+  (same definition as above) in the period (any, not only the first). Shown separately: two applications at
   one company are 2 applications sent but 1 company contacted.
 * ``pipeline``: current status snapshot of all applications (not periodic).
 * ``pending_actions``: open follow-ups that are overdue or due within 24 h,
@@ -34,13 +40,16 @@ Definitions:
 """
 
 import uuid
+from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, distinct, exists, func, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.orm import Session
 
 from app.core.clock import utcnow
+from app.modules.applications import projection
 from app.modules.applications.models import (
     STATUSES,
     Application,
@@ -66,82 +75,92 @@ ACTIONS_LIMIT = 20
 MetricFn = Callable[[datetime | None, datetime], int]
 
 
-def _not_reverted() -> ColumnElement[bool]:
-    reverter = aliased(ApplicationEvent)
-    return ~exists().where(
-        reverter.reverts_event_id == ApplicationEvent.id,
-        reverter.user_id == ApplicationEvent.user_id,
-    )
-
-
-def _signal(event_type: str, status: str) -> ColumnElement[bool]:
-    return or_(
-        ApplicationEvent.type == event_type,
-        and_(
-            ApplicationEvent.type == "status_changed",
-            ApplicationEvent.to_status == status,
-        ),
-    )
+@dataclass(frozen=True)
+class Signal:
+    application_id: uuid.UUID
+    company_id: uuid.UUID
+    kind: str  # projection.SIGNAL_*
+    at: datetime
 
 
 class OverviewQueries:
     def __init__(self, db: Session, user_id: uuid.UUID) -> None:
         self.db = db
         self.user_id = user_id
+        self._signals: list[Signal] | None = None
+
+    def signals(self) -> list[Signal]:
+        """Sent / human reply / interview signals of every application,
+        computed by the status projection over non-reverted events."""
+        if self._signals is not None:
+            return self._signals
+        companies = dict(
+            self.db.execute(
+                select(Application.id, Application.company_id).where(
+                    Application.user_id == self.user_id
+                )
+            ).all()
+        )
+        events = self.db.scalars(
+            select(ApplicationEvent)
+            .where(ApplicationEvent.user_id == self.user_id)
+            .order_by(
+                ApplicationEvent.application_id,
+                ApplicationEvent.occurred_at,
+                case((ApplicationEvent.type == "created", 0), else_=1),
+                ApplicationEvent.recorded_at,
+                ApplicationEvent.id,
+            )
+        ).all()
+        by_app: dict[uuid.UUID, list[ApplicationEvent]] = defaultdict(list)
+        for event in events:
+            by_app[event.application_id].append(event)
+        result: list[Signal] = []
+        for app_id, app_events in by_app.items():
+            reverted = {e.reverts_event_id for e in app_events if e.reverts_event_id}
+            active = [
+                e for e in app_events if e.type != "reverted" and e.id not in reverted
+            ]
+            proj = projection.project(active)
+            for index, kind in proj.signals:
+                result.append(
+                    Signal(app_id, companies[app_id], kind, active[index].occurred_at)
+                )
+        self._signals = result
+        return result
 
     def _first_signal_count(
-        self, signal: ColumnElement[bool], start: datetime | None, end: datetime
+        self, kind: str, start: datetime | None, end: datetime
     ) -> int:
-        first = (
-            select(
-                ApplicationEvent.application_id,
-                func.min(ApplicationEvent.occurred_at).label("first_at"),
-            )
-            .where(
-                ApplicationEvent.user_id == self.user_id,
-                signal,
-                _not_reverted(),
-            )
-            .group_by(ApplicationEvent.application_id)
-            .subquery()
+        first: dict[uuid.UUID, datetime] = {}
+        for sig in self.signals():
+            if sig.kind == kind and (
+                sig.application_id not in first or sig.at < first[sig.application_id]
+            ):
+                first[sig.application_id] = sig.at
+        return sum(
+            1 for at in first.values() if at < end and (start is None or at >= start)
         )
-        stmt = select(func.count()).select_from(first).where(first.c.first_at < end)
-        if start is not None:
-            stmt = stmt.where(first.c.first_at >= start)
-        return int(self.db.scalar(stmt) or 0)
 
     def applications_sent(self, start: datetime | None, end: datetime) -> int:
-        return self._first_signal_count(_signal("sent", "sent"), start, end)
+        return self._first_signal_count(projection.SIGNAL_SENT, start, end)
 
     def human_replies(self, start: datetime | None, end: datetime) -> int:
-        return self._first_signal_count(_signal("reply_human", "replied"), start, end)
+        return self._first_signal_count(projection.SIGNAL_REPLY, start, end)
 
     def interviews(self, start: datetime | None, end: datetime) -> int:
-        return self._first_signal_count(
-            _signal("interview_scheduled", "interview"), start, end
-        )
+        return self._first_signal_count(projection.SIGNAL_INTERVIEW, start, end)
 
     def companies_contacted(self, start: datetime | None, end: datetime) -> int:
-        stmt = (
-            select(func.count(distinct(Application.company_id)))
-            .select_from(ApplicationEvent)
-            .join(
-                Application,
-                and_(
-                    Application.id == ApplicationEvent.application_id,
-                    Application.user_id == ApplicationEvent.user_id,
-                ),
-            )
-            .where(
-                ApplicationEvent.user_id == self.user_id,
-                _signal("sent", "sent"),
-                _not_reverted(),
-                ApplicationEvent.occurred_at < end,
-            )
+        return len(
+            {
+                sig.company_id
+                for sig in self.signals()
+                if sig.kind == projection.SIGNAL_SENT
+                and sig.at < end
+                and (start is None or sig.at >= start)
+            }
         )
-        if start is not None:
-            stmt = stmt.where(ApplicationEvent.occurred_at >= start)
-        return int(self.db.scalar(stmt) or 0)
 
     def new_opportunities(self, start: datetime | None, end: datetime) -> int:
         stmt = (

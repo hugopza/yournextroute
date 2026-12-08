@@ -6,20 +6,33 @@ follow-up, inside one savepoint, so the whole action is atomic. The
 application row is locked (``FOR UPDATE``) first, which serialises concurrent
 actions on one application.
 
-Idempotency: actions accept a client ``idempotency_key``; it is stored as
-``client:<key>`` on the event the action appends (unique per user). A repeat
-returns the original result (``replayed``) instead of a duplicate, also when
-two identical requests race (the unique violation is caught and the winner's
-result returned). Undo uses the key ``undo:<event id>``, so undoing twice is a
-replay too.
+Idempotency: actions accept a client ``idempotency_key``. Before any work
+the key is *reserved* in ``idempotency_request`` (``INSERT .. ON CONFLICT DO
+NOTHING``, unique per user) together with a SHA-256 fingerprint of the
+action scope and the canonical request body. A concurrent request with the
+same key blocks on that unique index until the first transaction finishes,
+then replays its stored result (``replayed``); a key reused with another
+payload or action is rejected (422). The reservation lives in the same
+transaction (savepoint) as the work, so a failed action releases the key.
+The event the action appends also stores ``client:<key>`` (a backstop).
+Undo uses the natural key ``undo:<event id>`` and replays under the
+application lock, so undoing twice is a replay too.
+
+Lock order is always the application row first, then its follow-up rows;
+rows are re-read after locking (``populate_existing``) so decisions use
+current data.
 """
 
+import hashlib
+import json
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Any, TypeVar
 
+from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 
 from app.core.clock import utcnow
@@ -33,6 +46,7 @@ from app.modules.applications.models import (
     ApplicationContact,
     ApplicationEvent,
     FollowUpTask,
+    IdempotencyRequest,
 )
 from app.modules.applications.repo import (
     ApplicationFilters,
@@ -69,6 +83,23 @@ BOARD_ITEMS_PER_STATUS = 100
 FUTURE_TOLERANCE = timedelta(minutes=5)
 
 T = TypeVar("T")
+USER_CANCEL = "user"
+# Reasons set by reconciliation (restorable when their cause is undone).
+AUTO_CANCEL = frozenset(
+    {
+        "reply_received",
+        "interview",
+        "offer",
+        "rejected",
+        "withdrawn",
+        "closed",
+        "sent_reverted",
+        "superseded",
+        "status_saved",
+        "status_preparing",
+        "not_pending",
+    }
+)
 
 
 class NotFoundError(LookupError):
@@ -94,13 +125,18 @@ class ActiveApplicationExistsError(ConflictError):
         self.existing_id = existing_id
 
 
-class _KeyRace(Exception):
-    pass
+class IdempotencyMismatchError(InvalidRequestError):
+    def __init__(self) -> None:
+        super().__init__(
+            "This idempotency key was already used for a different request."
+        )
 
 
 _CONSTRAINT_ERRORS: dict[str, Callable[[], Exception]] = {
     "uq_application_active_job": lambda: ActiveApplicationExistsError(None),
-    "uq_application_event_user_id_idempotency_key": _KeyRace,
+    "uq_application_event_user_id_idempotency_key": lambda: ConflictError(
+        "Duplicate idempotency key."
+    ),
     "uq_application_event_reverts_event_id": lambda: ConflictError(
         "This event was already undone."
     ),
@@ -127,16 +163,15 @@ def _atomic(repo: ApplicationRepo, fn: Callable[[], T]) -> T:
         raise factory() from exc
 
 
-def _client_key(key: str | None) -> str:
-    return f"client:{key}" if key else f"server:{uuid7()}"
-
-
-def _check_occurred_at(value: datetime | None, now: datetime) -> datetime:
+def _check_occurred_at(value: datetime | None) -> datetime | None:
+    """Validate a client-supplied real-world time. ``None`` stays ``None``:
+    the default (now) is taken only after the application lock is held, so
+    concurrent changes are ordered as they are applied."""
     if value is None:
-        return now
+        return None
     if value.tzinfo is None:
         raise InvalidRequestError("Timestamps must include a timezone offset.")
-    if value > now + FUTURE_TOLERANCE:
+    if value > utcnow() + FUTURE_TOLERANCE:
         raise InvalidRequestError("The event time cannot be in the future.")
     return value
 
@@ -170,21 +205,25 @@ def rebuild(
     app.last_activity_at = proj.last_activity_at or app.created_at or utcnow()
     app.updated_at = utcnow()
     repo.db.flush()
-    _reconcile_follow_up(repo, app, active, trigger)
+    _reconcile_follow_up(repo, app, active, proj, trigger)
 
 
 def _reconcile_follow_up(
     repo: ApplicationRepo,
     app: Application,
     active: list[ApplicationEvent],
+    proj: projection.Projection,
     trigger: ApplicationEvent | None,
 ) -> None:
-    """At most one open follow-up, for the latest sent event, while waiting
-    for an answer. Auto-cancelled on a human reply, interview, offer or a
-    terminal status; restored when that cause is undone (unless the user
-    cancelled or completed it)."""
-    decision = projection.follow_up_decision(active, app.status)
-    tasks = repo.follow_ups(app.id)
+    """At most one open follow-up, for the latest sent signal (a ``sent``
+    event or an effective move to Sent), while waiting for an answer.
+    Auto-cancelled on a human reply, interview, offer or a terminal status;
+    restored when that cause is undone. Only *open* tasks are cancelled here
+    and only tasks cancelled here (``AUTO_CANCEL`` reasons) are restored: a
+    task the user completed or cancelled is never touched. The caller holds
+    the application lock; task rows are locked and re-read as well."""
+    decision = projection.follow_up_decision(active, proj)
+    tasks = repo.follow_ups(app.id, lock=True)
     open_task = next((t for t in tasks if t.status == "open"), None)
     now = utcnow()
     trigger_id = trigger.id if trigger is not None else None
@@ -220,7 +259,7 @@ def _reconcile_follow_up(
                 origin="system",
             )
         )
-    elif previous.status == "cancelled" and previous.cancel_reason != "user":
+    elif previous.status == "cancelled" and previous.cancel_reason in AUTO_CANCEL:
         previous.status = "open"
         previous.cancel_reason = None
         previous.cancelled_at = None
@@ -264,43 +303,68 @@ def _append(
     )
 
 
-def _replay(
-    repo: ApplicationRepo,
-    key: str,
-    expected_types: tuple[str, ...],
-    application_id: uuid.UUID | None = None,
-) -> ApplicationMutation | None:
-    event = repo.event_by_key(key)
-    if event is None:
-        return None
-    if event.type not in expected_types or (
-        application_id is not None and event.application_id != application_id
-    ):
-        raise ConflictError("This idempotency key was already used for another action.")
-    return ApplicationMutation(
-        application=get_detail(repo, event.application_id),
-        event_id=event.id,
-        replayed=True,
-    )
+def request_fingerprint(scope: str, body: BaseModel) -> str:
+    """SHA-256 of the action scope and the canonical request body (without
+    the key itself)."""
+    data = body.model_dump(mode="json", exclude={"idempotency_key"})
+    canonical = json.dumps([scope, data], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _idempotent(
+def _keyed(
     repo: ApplicationRepo,
-    key: str,
-    expected_types: tuple[str, ...],
-    application_id: uuid.UUID | None,
-    action: Callable[[], ApplicationMutation],
+    client_key: str | None,
+    scope: str,
+    body: BaseModel,
+    action: Callable[[str], ApplicationMutation],
 ) -> ApplicationMutation:
-    replay = _replay(repo, key, expected_types, application_id)
-    if replay is not None:
-        return replay
-    try:
-        return action()
-    except _KeyRace:
-        replay = _replay(repo, key, expected_types, application_id)
-        if replay is None:  # pragma: no cover - the winner must be visible
-            raise ConflictError("Concurrent request; retry.") from None
-        return replay
+    """Run ``action(event_key)`` at most once per client key (see the module
+    docstring). Without a key the action simply runs."""
+    if client_key is None:
+        return action(f"server:{uuid7()}")
+    fingerprint = request_fingerprint(scope, body)
+    with repo.db.begin_nested():
+        reserved = repo.db.execute(
+            pg_insert(IdempotencyRequest)
+            .values(
+                id=uuid7(),
+                user_id=repo.user_id,
+                key=client_key,
+                scope=scope,
+                fingerprint=fingerprint,
+            )
+            .on_conflict_do_nothing(index_elements=["user_id", "key"])
+            .returning(IdempotencyRequest.id)
+        ).scalar_one_or_none()
+        if reserved is None:
+            existing = repo.db.scalar(
+                select(IdempotencyRequest)
+                .where(
+                    IdempotencyRequest.user_id == repo.user_id,
+                    IdempotencyRequest.key == client_key,
+                )
+                .execution_options(populate_existing=True)
+            )
+            if (
+                existing is None
+                or existing.scope != scope
+                or existing.fingerprint != fingerprint
+            ):
+                raise IdempotencyMismatchError()
+            if existing.application_id is None:  # pragma: no cover - defensive
+                raise ConflictError("The original request did not complete; retry.")
+            return ApplicationMutation(
+                application=get_detail(repo, existing.application_id),
+                event_id=existing.event_id,
+                replayed=True,
+            )
+        result = action(f"client:{client_key}")
+        request = repo.db.get(IdempotencyRequest, reserved)
+        assert request is not None
+        request.application_id = result.application.id
+        request.event_id = result.event_id
+        repo.db.flush()
+        return result
 
 
 # ------------------------------------------------------------------- outputs
@@ -514,9 +578,7 @@ def _resolve_target(
 def create_application(
     repo: ApplicationRepo, body: ApplicationCreate
 ) -> ApplicationMutation:
-    key = _client_key(body.idempotency_key)
-
-    def action() -> ApplicationMutation:
+    def action(key: str) -> ApplicationMutation:
         company_id, job_id, title = _resolve_target(
             repo, body.job_id, body.company_id, body.title
         )
@@ -546,19 +608,44 @@ def create_application(
             application=get_detail(repo, app.id), event_id=event.id
         )
 
-    return _idempotent(repo, key, ("created",), None, action)
+    return _keyed(repo, body.idempotency_key, "create", body, action)
+
+
+def _eligible_existing(
+    repo: ApplicationRepo, company_id: uuid.UUID, job_id: uuid.UUID | None
+) -> Application | None:
+    """The application log-sent should reuse, locked and re-read: the active
+    one for the job, else the latest unsent spontaneous one at the company.
+    Eligibility is re-checked after the lock (it may change while waiting)."""
+    for _ in range(3):
+        if job_id is not None:
+            candidate = repo.active_for_job(job_id)
+        else:
+            candidate = repo.unsent_spontaneous_for_company(company_id)
+        if candidate is None:
+            return None
+        locked = repo.get(candidate.id, lock=True)
+        if locked is None:
+            continue
+        if job_id is not None and locked.status not in TERMINAL_STATUSES:
+            return locked
+        if job_id is None and locked.status in ("saved", "preparing"):
+            return locked
+    return None
 
 
 def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
     """Resolve the application (``application_id``; else the active one for
     ``job_id``; else the latest unsent spontaneous one at ``company_id``),
     creating it when needed, then append a ``sent`` event, attach contacts,
-    add the channel and schedule the follow-up -- all in one transaction."""
-    key = _client_key(body.idempotency_key)
-    now = utcnow()
-    sent_at = _check_occurred_at(body.sent_at, now)
+    add the channel and schedule the follow-up -- all in one transaction.
 
-    def action() -> ApplicationMutation:
+    Undoing the ``sent`` event reverts what is derived from events (status,
+    ``applied_at``, follow-up). The channel, CV label and contact links it
+    added stay: they are editable descriptive fields."""
+    requested_sent_at = _check_occurred_at(body.sent_at)
+
+    def action(key: str) -> ApplicationMutation:
         contacts = []
         for contact_id in dict.fromkeys(body.contact_ids):
             contact = repo.get_contact(contact_id)
@@ -566,24 +653,24 @@ def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
                 raise NotFoundError("Contact")
             contacts.append(contact)
 
-        existing: Application | None = None
         target: tuple[uuid.UUID, uuid.UUID | None, str | None] | None = None
-        if body.application_id is not None:
-            existing = repo.get(body.application_id, lock=True)
-            if existing is None:
-                raise NotFoundError("Application")
-        else:
+        if body.application_id is None:
             target = _resolve_target(repo, body.job_id, body.company_id, body.title)
-            company_id, job_id, _ = target
-            if job_id is not None:
-                existing = repo.active_for_job(job_id)
-            else:
-                existing = repo.unsent_spontaneous_for_company(company_id)
-            if existing is not None:
-                existing = repo.get(existing.id, lock=True)
 
-        def work() -> tuple[Application, ApplicationEvent, bool]:
-            created = existing is None
+        def resolve() -> Application | None:
+            if body.application_id is not None:
+                found = repo.get(body.application_id, lock=True)
+                if found is None:
+                    raise NotFoundError("Application")
+                return found
+            assert target is not None
+            return _eligible_existing(repo, target[0], target[1])
+
+        def work(
+            existing: Application | None,
+        ) -> tuple[Application, ApplicationEvent]:
+            now = utcnow()  # after the lock
+            sent_at = requested_sent_at or now
             if existing is None:
                 assert target is not None
                 company_id, job_id, title = target
@@ -627,16 +714,25 @@ def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
             if body.cv_label:
                 app.cv_label = body.cv_label
             rebuild(repo, app, event)
-            return app, event, created
+            return app, event
 
-        app, event, created = _atomic(repo, work)
+        existing = resolve()
+        try:
+            app, event = _atomic(repo, lambda: work(existing))
+        except ActiveApplicationExistsError:
+            # Another request created the active application for this job
+            # meanwhile: log the message on it instead of failing.
+            existing = resolve()
+            if existing is None:
+                raise
+            app, event = _atomic(repo, lambda: work(existing))
         return ApplicationMutation(
             application=get_detail(repo, app.id),
             event_id=event.id,
-            created_application=created,
+            created_application=existing is None,
         )
 
-    return _idempotent(repo, key, ("sent",), body.application_id, action)
+    return _keyed(repo, body.idempotency_key, "log_sent", body, action)
 
 
 def change_status(
@@ -649,14 +745,13 @@ def change_status(
 ) -> ApplicationMutation:
     """Manual: any status -> any other. Automatic origins: only the forward
     transition table. A no-op change appends nothing (``event_id`` null)."""
-    key = _client_key(body.idempotency_key)
-    now = utcnow()
-    occurred_at = _check_occurred_at(body.occurred_at, now)
+    requested_at = _check_occurred_at(body.occurred_at)
 
-    def action() -> ApplicationMutation:
+    def action(key: str) -> ApplicationMutation:
         app = repo.get(application_id, lock=True)
         if app is None:
             raise NotFoundError("Application")
+        occurred_at = requested_at or utcnow()  # default taken under the lock
         if body.status == app.status:
             return ApplicationMutation(
                 application=get_detail(repo, app.id), event_id=None
@@ -688,7 +783,7 @@ def change_status(
             application=get_detail(repo, app.id), event_id=event.id
         )
 
-    return _idempotent(repo, key, ("status_changed",), application_id, action)
+    return _keyed(repo, body.idempotency_key, f"status:{application_id}", body, action)
 
 
 def add_event(
@@ -702,18 +797,17 @@ def add_event(
     """Record a note, a reply (human or automatic), a bounce or a scheduled
     interview. Replies and interviews may imply a forward status move;
     automatic acknowledgements and bounces never change the status."""
-    key = _client_key(body.idempotency_key)
-    now = utcnow()
-    occurred_at = _check_occurred_at(body.occurred_at, now)
+    requested_at = _check_occurred_at(body.occurred_at)
     if body.type == "interview_scheduled" and body.scheduled_at is None:
         raise InvalidRequestError("scheduled_at is required for an interview.")
     if body.type == "note" and not body.text:
         raise InvalidRequestError("A note needs text.")
 
-    def action() -> ApplicationMutation:
+    def action(key: str) -> ApplicationMutation:
         app = repo.get(application_id, lock=True)
         if app is None:
             raise NotFoundError("Application")
+        occurred_at = requested_at or utcnow()  # default taken under the lock
         payload: dict[str, Any] = {}
         if body.text:
             payload["text"] = body.text
@@ -742,7 +836,7 @@ def add_event(
             application=get_detail(repo, app.id), event_id=event.id
         )
 
-    return _idempotent(repo, key, (body.type,), application_id, action)
+    return _keyed(repo, body.idempotency_key, f"event:{application_id}", body, action)
 
 
 def undo(
@@ -755,32 +849,33 @@ def undo(
     if target is None or target.application_id != application_id:
         raise NotFoundError("Event")
 
-    def action() -> ApplicationMutation:
-        app = repo.get(application_id, lock=True)
-        if app is None:
-            raise NotFoundError("Application")
-        assert target is not None
-        if target.type not in projection.REVERSIBLE_TYPES:
-            raise ConflictError(f"A '{target.type}' event cannot be undone.")
-
-        def work() -> ApplicationEvent:
-            event = _append(
-                repo,
-                app,
-                type="reverted",
-                key=key,
-                reverts_event_id=target.id,
-                payload={"reverted_type": target.type},
-            )
-            rebuild(repo, app, event)
-            return event
-
-        event = _atomic(repo, work)
+    app = repo.get(application_id, lock=True)
+    if app is None:
+        raise NotFoundError("Application")
+    done = repo.event_by_key(key)  # under the lock: no race with another undo
+    if done is not None:
         return ApplicationMutation(
-            application=get_detail(repo, app.id), event_id=event.id
+            application=get_detail(repo, application_id),
+            event_id=done.id,
+            replayed=True,
         )
+    if target.type not in projection.REVERSIBLE_TYPES:
+        raise ConflictError(f"A '{target.type}' event cannot be undone.")
 
-    return _idempotent(repo, key, ("reverted",), application_id, action)
+    def work() -> ApplicationEvent:
+        event = _append(
+            repo,
+            app,
+            type="reverted",
+            key=key,
+            reverts_event_id=target.id,
+            payload={"reverted_type": target.type},
+        )
+        rebuild(repo, app, event)
+        return event
+
+    event = _atomic(repo, work)
+    return ApplicationMutation(application=get_detail(repo, app.id), event_id=event.id)
 
 
 def update_application(
@@ -909,6 +1004,13 @@ def list_follow_ups(
 
 
 def _open_task(repo: ApplicationRepo, task_id: uuid.UUID) -> FollowUpTask:
+    """Lock the application, then the task (same order as event actions, so
+    a reply recorded concurrently is serialised), re-read it, and require it
+    to be open."""
+    found = repo.get_follow_up(task_id)
+    if found is None:
+        raise NotFoundError("Follow-up")
+    repo.get(found.application_id, lock=True)
     task = repo.get_follow_up(task_id, lock=True)
     if task is None:
         raise NotFoundError("Follow-up")
@@ -952,7 +1054,7 @@ def cancel_follow_up(repo: ApplicationRepo, task_id: uuid.UUID) -> FollowUpOut:
     """User cancel: never restored automatically."""
     task = _open_task(repo, task_id)
     now = utcnow()
-    task.status, task.cancel_reason = "cancelled", "user"
+    task.status, task.cancel_reason = "cancelled", USER_CANCEL
     task.cancelled_at, task.updated_at = now, now
     repo.db.flush()
     return _follow_up_out(task)
@@ -962,6 +1064,7 @@ __all__ = [
     "TERMINAL_STATUSES",
     "ActiveApplicationExistsError",
     "ConflictError",
+    "IdempotencyMismatchError",
     "InvalidRequestError",
     "NotFoundError",
 ]
