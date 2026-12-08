@@ -27,8 +27,9 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 | T-104 | Irish startups dataset (verified info, ATS, published contacts) for a "Startups" section | Claude subagent (Sonnet) | private/startups_ie.json (local only), docs/research/STARTUPS_IE.md | main | done |
 | T-105 | Fix connectors review findings (dedup false merges, Ashby plain text, hidden-tag recovery, raw HTML, URL canonicalization, transport reuse, graduate hint, real TLS test) | Codex (gpt-6.2-sol, medium); reviewed by Claude Opus | apps/api/app/modules/connectors/**, tests/connectors/** | fix/connectors-review | done |
 | T-106 | Web: typed API client, setup/login, My Profile + Settings | Claude subagent (Sonnet) | apps/web/** | feat/web-auth-profile | done |
-| T-107 | Backend: companies/jobs/sources/contacts schema + RLS, sync service, scheduler, API, startups import | Claude subagent (Opus) | apps/api/** except connectors | feat/jobs-backend | running |
-| T-108 | Fix R-101 security review (setup token, app-role privileges on user table, hide SQL params, Secure cookie enforcement, atomic rate limit, unique test DB name) | todo (after T-107) | apps/api identity/core/db | — | todo |
+| T-107 | Backend: companies/jobs/sources/contacts schema + RLS, sync service, scheduler, API, startups import | Claude subagent (Opus) | apps/api/** except connectors | feat/jobs-backend | done |
+| T-108 | Fix R-101 security review (setup token, app-role privileges on user table, hide SQL params, Secure cookie enforcement, atomic rate limit, unique test DB name) | Claude subagent (Opus) | apps/api identity/core/db | — | running |
+| T-109 | Web: Jobs, Companies, Startups, Sources pages | Claude subagent (Sonnet) | apps/web/** | feat/web-jobs-companies | done |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
 
