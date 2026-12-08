@@ -3,20 +3,27 @@
 import re
 from collections.abc import Mapping
 from datetime import datetime
-from html import unescape
 from html.parser import HTMLParser
 
 from .base import SeniorityHint, SeniorityLevel, Workplace
 
 _HINT_PATTERNS: tuple[tuple[SeniorityLevel, str], ...] = (
     ("intern", r"\bintern(?:ship)?\b"),
-    ("graduate", r"\b(?:new\s+grad(?:uate)?|graduate|grad)\b"),
+    (
+        "graduate",
+        r"\b(?:new\s+grad(?:uate)?|graduate|grad)\b"
+        r"(?![-\s]+(?:admissions|hiring|outreach|relations|students?)\b)",
+    ),
     ("junior", r"\b(?:junior|jr\.?)\b"),
     ("entry", r"\bentry[-\s]+level\b"),
     ("senior", r"\b(?:senior|sr\.?)\b"),
     ("staff", r"^\s*(?:senior\s+)?staff\b(?![-\s]+(?:nurse|accountant)\b)"),
     ("principal", r"\bprincipal\b"),
     ("lead", r"\blead\b(?![-\s]+generation\b)"),
+)
+_GRADUATE_RECRUITING_ROLE = re.compile(
+    r"\b(?:recruit(?:er|ers|ing|ment)|talent[-\s]+(?:acquisition|partner))\b",
+    re.IGNORECASE,
 )
 _WORK_MODES: dict[str, Workplace] = {
     "remote": "remote",
@@ -79,7 +86,8 @@ def seniority_hint(title: str) -> SeniorityHint | None:
     matches = [
         SeniorityHint(level=level, evidence=match.group(0).strip())
         for level, pattern in _HINT_PATTERNS
-        if (match := re.search(pattern, title, re.IGNORECASE))
+        if (level != "graduate" or not _GRADUATE_RECRUITING_ROLE.search(title))
+        and (match := re.search(pattern, title, re.IGNORECASE))
     ]
     if len(matches) == 1:
         return matches[0]
@@ -160,34 +168,58 @@ class _DescriptionParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self._hidden: list[str] = []
+        self._hidden: list[tuple[str, int]] = []
+        self._recovering = False
+
+    def set_cdata_mode(self, elem: str, **kwargs: bool) -> None:
+        if not self._recovering:
+            super().set_cdata_mode(elem, **kwargs)
+
+    def close(self) -> None:
+        if self.cdata_elem in _HIDDEN_TAGS and self.rawdata:
+            # Resume parsing markup in an unterminated raw-text element.
+            self._recovering = True
+            self.clear_cdata_mode()
+        super().close()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _HIDDEN_TAGS:
-            self._hidden.append(tag)
-        elif not self._hidden and tag in _BLOCK_TAGS:
+            self._hidden.append((tag, len(self.parts)))
+        elif tag in _BLOCK_TAGS:
             self.parts.append(" ")
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if not self._hidden and tag in _BLOCK_TAGS:
+        if tag in _BLOCK_TAGS:
             self.parts.append(" ")
 
     def handle_endtag(self, tag: str) -> None:
-        if self._hidden:
-            if tag == self._hidden[-1]:
-                self._hidden.pop()
+        if tag in _HIDDEN_TAGS:
+            for index in range(len(self._hidden) - 1, -1, -1):
+                opened, checkpoint = self._hidden[index]
+                if opened == tag:
+                    del self.parts[checkpoint:]
+                    del self._hidden[index:]
+                    break
+            else:
+                if self._hidden:
+                    self.parts.append(" ")
         elif tag in _BLOCK_TAGS:
             self.parts.append(" ")
 
     def handle_data(self, data: str) -> None:
-        if not self._hidden:
+        # Buffer text after a block boundary in case the hidden element never closes.
+        if not self._hidden or len(self.parts) > self._hidden[-1][1]:
             self.parts.append(data)
 
 
-def description_text(html: str | None, *, escaped: bool = False) -> str | None:
+def plain_description_text(value: object) -> str | None:
+    return " ".join(value.split()) or None if isinstance(value, str) else None
+
+
+def description_text(html: str | None) -> str | None:
     if html is None:
         return None
     parser = _DescriptionParser()
-    parser.feed(unescape(html) if escaped else html)
+    parser.feed(html)
     parser.close()
-    return " ".join("".join(parser.parts).split()) or None
+    return plain_description_text("".join(parser.parts))

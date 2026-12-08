@@ -1,5 +1,6 @@
 """Greenhouse Job Board API adapter."""
 
+from html import unescape
 from typing import ClassVar
 
 from .base import BoardConfig, NormalizedJob, Provenance, SourceType
@@ -42,7 +43,7 @@ class GreenhouseConnector(BoardConnector):
             ]
             department = "; ".join(dict.fromkeys(names)) or None
         html = raw.get("content")
-        html = html if isinstance(html, str) else None
+        html = unescape(html) if isinstance(html, str) else None
         return NormalizedJob(
             external_id=str(job_id),
             source_type=self.key,
@@ -56,7 +57,7 @@ class GreenhouseConnector(BoardConnector):
             workplace=location_workplace(location),
             department=department,
             description_html=html,
-            description_text=description_text(html, escaped=True),
+            description_text=description_text(html),
             posted_at=timestamp(raw.get("first_published")),
             updated_at=timestamp(raw.get("updated_at")),
             seniority_hint=seniority_hint(title),

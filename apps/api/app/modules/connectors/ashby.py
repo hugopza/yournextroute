@@ -11,6 +11,7 @@ from .normalize import (
     explicit_workplace,
     normalize_country,
     parse_location,
+    plain_description_text,
     seniority_hint,
     text,
     timestamp,
@@ -59,9 +60,8 @@ class AshbyConnector(BoardConnector):
             employment_type=text(raw.get("employmentType")),
             department=text(raw.get("department")),
             description_html=html,
-            description_text=description_text(
-                html if html is not None else text(raw.get("descriptionPlain"))
-            ),
+            description_text=plain_description_text(raw.get("descriptionPlain"))
+            or description_text(html),
             posted_at=timestamp(raw.get("publishedAt")),
             updated_at=timestamp(raw.get("updatedAt")),
             seniority_hint=seniority_hint(title),

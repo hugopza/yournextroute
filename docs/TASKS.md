@@ -22,10 +22,13 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 | ID | Task | Owner (model) | Files (exclusive) | Branch | Status |
 |---|---|---|---|---|---|
 | T-101 | Backend foundations: identity (user, session, Argon2id, cookie auth, first-run owner), user_settings, profile + profile_version CRUD, RLS + two-user isolation tests, openapi.json | Claude subagent (Opus) | apps/api/** except app/modules/connectors/** and tests/connectors/** | feat/foundations | review |
-| T-102 | ATS connectors: contract, Greenhouse + Ashby adapters, normalization, dedup keys, safe HTTP fetcher; pure module, no DB | Codex (gpt-6.2-sol, medium) | apps/api/app/modules/connectors/**, apps/api/tests/connectors/** | feat/connectors | review |
+| T-102 | ATS connectors: contract, Greenhouse + Ashby adapters, normalization, dedup keys, safe HTTP fetcher; pure module, no DB | Codex (gpt-6.2-sol, medium) | apps/api/app/modules/connectors/**, apps/api/tests/connectors/** | feat/connectors | done |
 | T-103 | Web design system + shell per UX.md: tokens, sidebar, cmd palette, toasts, local-mode indicator, shared table/pill/badge/empty-state components | Claude subagent (Sonnet) | apps/web/** | feat/web-shell | done |
 | T-104 | Irish startups dataset (verified info, ATS, published contacts) for a "Startups" section | Claude subagent (Sonnet) | private/startups_ie.json (local only), docs/research/STARTUPS_IE.md | main | done |
-| T-105 | Fix connectors review findings (dedup false merges, Ashby plain text, hidden-tag recovery, raw HTML, URL canonicalization, transport reuse, graduate hint, real TLS test) | Codex (gpt-6.2-sol, medium); reviewed by Claude Opus | apps/api/app/modules/connectors/**, tests/connectors/** | fix/connectors-review | running |
+| T-105 | Fix connectors review findings (dedup false merges, Ashby plain text, hidden-tag recovery, raw HTML, URL canonicalization, transport reuse, graduate hint, real TLS test) | Codex (gpt-6.2-sol, medium); reviewed by Claude Opus | apps/api/app/modules/connectors/**, tests/connectors/** | fix/connectors-review | done |
+| T-106 | Web: typed API client, setup/login, My Profile + Settings | Claude subagent (Sonnet) | apps/web/** | feat/web-auth-profile | done |
+| T-107 | Backend: companies/jobs/sources/contacts schema + RLS, sync service, scheduler, API, startups import | Claude subagent (Opus) | apps/api/** except connectors | feat/jobs-backend | running |
+| T-108 | Fix R-101 security review (setup token, app-role privileges on user table, hide SQL params, Secure cookie enforcement, atomic rate limit, unique test DB name) | todo (after T-107) | apps/api identity/core/db | — | todo |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
 
