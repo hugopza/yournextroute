@@ -11,6 +11,8 @@ import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed'
 import { pages } from '@/lib/pages'
 import { useApplyTheme } from '@/lib/theme'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import ProfilePage from '@/pages/ProfilePage'
+import SettingsPage from '@/pages/SettingsPage'
 
 /** What each screen will show once its feature lands. No fake rows. */
 const emptyContent: Record<string, { title: string; description: string }> = {
@@ -34,14 +36,6 @@ const emptyContent: Record<string, { title: string; description: string }> = {
     title: 'No sources yet',
     description: 'Job sources, their sync status and any that need your approval will appear here.',
   },
-  '/profile': {
-    title: 'Your profile is empty',
-    description: 'CV facts and job preferences you confirm will appear here. Nothing is added without your approval.',
-  },
-  '/settings': {
-    title: 'Settings are coming',
-    description: 'Integrations, AI provider, data export and appearance preferences will live here.',
-  },
 }
 
 export default function App() {
@@ -64,7 +58,9 @@ export default function App() {
         <TopBar sidebarCollapsed={collapsed} onToggleSidebar={toggleSidebar} onOpenPalette={openPalette} />
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6">
           <Routes>
-            {pages.map(({ path, title, icon, description }) => (
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            {pages.filter(({ path }) => path in emptyContent).map(({ path, title, icon, description }) => (
               <Route
                 key={path}
                 path={path}
