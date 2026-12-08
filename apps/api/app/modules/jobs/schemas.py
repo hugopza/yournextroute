@@ -4,10 +4,15 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.matching.schemas import Match
+
 JobStatus = Literal["open", "closed_evidence", "unknown"]
 Workplace = Literal["remote", "hybrid", "onsite", "unknown"]
 UserJobState = Literal["new", "saved", "dismissed"]
-JobSort = Literal["newest", "oldest", "posted", "last_seen", "title", "company"]
+JobSort = Literal[
+    "newest", "oldest", "posted", "last_seen", "title", "company", "match"
+]
+JobFit = Literal["all", "recommended", "low"]
 
 
 class JobSummary(BaseModel):
@@ -35,6 +40,11 @@ class JobSummary(BaseModel):
     is_private: bool
     state: UserJobState
     has_notes: bool
+    match: Match | None = Field(
+        default=None,
+        description="Compatibility with the requesting user's profile "
+        "(deterministic rules; not a probability of being hired).",
+    )
 
 
 class JobProvenance(BaseModel):

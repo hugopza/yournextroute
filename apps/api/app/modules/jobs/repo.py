@@ -62,7 +62,7 @@ class JobRepo:
         )
 
     def list_rows(
-        self, filters: JobFilters, *, offset: int, limit: int
+        self, filters: JobFilters, *, offset: int, limit: int | None
     ) -> Sequence[Row[Job, UserJob]]:
         stmt = self._base()
         if filters.q:
@@ -124,7 +124,9 @@ class JobRepo:
             ),
         }
         order = orders.get(filters.sort, (Job.first_seen_at.desc(), Job.id.desc()))
-        return self.db.execute(stmt.order_by(*order).offset(offset).limit(limit)).all()
+        return self.db.execute(
+            stmt.order_by(*order).offset(offset).limit(limit)
+        ).all()  # limit=None: every row
 
     def provenance(self, job_id: uuid.UUID) -> Sequence[Row[JobSource, Source]]:
         return self.db.execute(
