@@ -9,7 +9,7 @@ Status: `todo` · `running` · `review` · `done` · `blocked`. Owner = agent + 
 | T-000 | Repo bootstrap, agent docs, registers | Secretary (Opus 5.5) | root files, docs/{TASKS,DECISIONS,STATUS}.md | — | done |
 | T-001 | Competitor + reusable OSS research | Claude subagent (Sonnet) | docs/research/COMPETITORS.md | — | done |
 | T-002 | Job & company sources (Ireland), ATS APIs, legal limits | Claude subagent (Sonnet) | docs/research/SOURCES.md | — | done |
-| T-003 | Architecture, multi-user data model, privacy, Gmail | Claude subagent (Fable) | docs/ARCHITECTURE.md, docs/adr/*, docs/research/GMAIL.md | — | running |
+| T-003 | Architecture, multi-user data model, privacy, Gmail | Claude subagent (Fable) | docs/ARCHITECTURE.md, docs/adr/*, docs/research/GMAIL.md | — | done |
 | T-004 | UX: minimalist screens + end-to-end application flow | Claude subagent (Sonnet) | docs/research/UX.md | — | done |
 | T-005 | Matching engine, CV tailoring/PDF, AI providers & costs | Claude subagent (Sonnet) | docs/research/AI_MATCHING_CV.md | — | done |
 | T-006 | Monorepo skeleton: FastAPI health + React/Vite/Tailwind shell, compose, scripts | Codex (gpt-6.2-sol, medium) | apps/**, compose.yaml, scripts/**, package.json, pyproject files | — | done |
