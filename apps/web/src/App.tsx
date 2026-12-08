@@ -14,6 +14,7 @@ import { LogSentProvider } from '@/pages/applications/LogSentContext'
 import OverviewPage from '@/pages/OverviewPage'
 import CompaniesPage from '@/pages/CompaniesPage'
 import JobsPage from '@/pages/JobsPage'
+import PreparePage from '@/pages/PreparePage'
 import ProfilePage from '@/pages/ProfilePage'
 import SettingsPage from '@/pages/SettingsPage'
 import SourcesPage from '@/pages/SourcesPage'
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/startups" element={<CompaniesPage startups />} />
             <Route path="/sources" element={<SourcesPage />} />
+            <Route path="/prepare" element={<PreparePage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route

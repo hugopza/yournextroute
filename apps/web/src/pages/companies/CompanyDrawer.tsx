@@ -1,6 +1,6 @@
-import { Eye, EyeOff, Send } from 'lucide-react'
+import { ClipboardPen, Eye, EyeOff, Send } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useCompany, useJobs, useUpdateCompanyState } from '@/api/hooks'
 import type { Schemas } from '@/api/client'
 import { Pill } from '@/components/StatusPill'
@@ -45,6 +45,7 @@ function OpenJobs({ company }: { company: Company }) {
 function CompanyBody({ company }: { company: Company }) {
   const update = useUpdateCompanyState(company.id)
   const logSent = useLogSentDialog()
+  const navigate = useNavigate()
   const [notes, setNotes] = useState(company.notes ?? '')
   const links = [
     ['Website', safeHref(company.website)],
@@ -70,6 +71,9 @@ function CompanyBody({ company }: { company: Company }) {
         </Button>
         <Button variant="secondary" onClick={() => logSent({ companyId: company.id, companyName: company.name })}>
           <Send className="size-4" aria-hidden="true" /> Log spontaneous application
+        </Button>
+        <Button variant="secondary" onClick={() => navigate(`/prepare?company=${company.id}`)}>
+          <ClipboardPen className="size-4" aria-hidden="true" /> Prepare spontaneous application
         </Button>
         {company.is_startup && <Pill tone="ai">Startup</Pill>}
         {company.stage && <Pill tone="neutral">{company.stage}</Pill>}

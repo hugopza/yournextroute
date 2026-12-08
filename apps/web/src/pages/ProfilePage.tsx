@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useBlocker } from 'react-router'
+import { useBlocker, useSearchParams } from 'react-router'
 import { fieldErrors, type Schemas } from '@/api/client'
 import { useProfile, useProfileVersions, useSaveProfile } from '@/api/hooks'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, CheckGroup, ChipInput, Field, SelectInput, TextArea } from '@/components/ui/controls'
 import { toastError, toastSuccess } from '@/lib/toast'
+import { CvSection } from './profile/CvSection'
 import { AreaField, Card, DateField, Repeatable, TextField } from './profile/fields'
 import {
   newEducation, newExperience, newLanguage, newProject, newSkill, SENIORITY, toForm, toUpdate, WORK_MODES,
@@ -220,13 +221,41 @@ function ProfileEditor({ profile }: { profile: Schemas['ProfileOut'] }) {
 
 export default function ProfilePage() {
   const profile = useProfile()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'cv' ? 'cv' : 'facts'
+  const tabs = [
+    { id: 'facts', label: 'Profile' },
+    { id: 'cv', label: 'CV' },
+  ] as const
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="My Profile" description="CV facts and job preferences. Only what you enter and save is stored." />
-      {profile.isPending && <p role="status" className="text-sm text-muted-foreground">Loading profile…</p>}
-      {profile.isError && <p role="alert" className="text-sm text-destructive">Could not load your profile.</p>}
-      {profile.data && <ProfileEditor key={profile.data.updated_at} profile={profile.data} />}
-      {profile.data && <Versions />}
+      <div role="tablist" aria-label="Profile sections" className="flex gap-1 border-b border-border">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            type="button"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            onClick={() => setParams(t.id === 'cv' ? { tab: 'cv' } : {}, { replace: true })}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === t.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'cv' ? (
+        <div role="tabpanel" id="panel-cv" aria-labelledby="tab-cv"><CvSection /></div>
+      ) : (
+        <div role="tabpanel" id="panel-facts" aria-labelledby="tab-facts" className="space-y-4">
+          {profile.isPending && <p role="status" className="text-sm text-muted-foreground">Loading profile…</p>}
+          {profile.isError && <p role="alert" className="text-sm text-destructive">Could not load your profile.</p>}
+          {profile.data && <ProfileEditor key={profile.data.updated_at} profile={profile.data} />}
+          {profile.data && <Versions />}
+        </div>
+      )}
     </div>
   )
 }
