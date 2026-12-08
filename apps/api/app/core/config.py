@@ -74,6 +74,17 @@ class Settings(BaseSettings):
     # Background workers for "sync all my sources".
     sync_workers: int = 2
 
+    # Private files (uploaded CVs, exported PDFs). The default ``<repo>/data``
+    # is ignored by the root .gitignore (``data/``). Files are served only by
+    # the authorised download endpoint.
+    data_dir: Path = ROOT_ENV.parent / "data"
+    cv_upload_max_bytes: int = 5 * 1024 * 1024
+    cv_upload_max_pages: int = 10
+
+    # AI provider (ARCHITECTURE §7). Only "none" exists: every feature has a
+    # deterministic path and no paid service is called (PO decision, T-114).
+    ai_provider: Literal["none"] = "none"
+
     @field_validator("cors_origins", "allowed_hosts", mode="before")
     @classmethod
     def parse_csv(cls, value: str | list[str]) -> list[str]:

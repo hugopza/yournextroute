@@ -33,7 +33,9 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 | T-111 | Backend: applications, events (append-only, undo), follow-ups, overview metrics, CSV export | Claude subagent (Opus); review R-111 by Codex | apps/api/** | feat/applications-backend | done |
 | T-112 | Web: Applications kanban/table/drawer, Log sent dialog, Overview | Claude subagent (Sonnet) | apps/web/** | feat/web-applications | done |
 | T-113 | Fix R-111 findings (idempotency, backdated sent, follow-up races, DB guards, CSV) | Claude subagent (Opus) | apps/api/** | fix/applications-review | done |
-| T-114 | Backend: CV import + review, resume versions (immutable, locked when sent), deterministic tailoring patches + validator, Typst PDF, message templates; AI provider `none` | Claude subagent (Opus) | apps/api/** | feat/cv-messages-backend | running |
+| T-114 | Backend: CV import + review, resume versions (immutable, locked when sent), deterministic tailoring patches + validator, Typst PDF, message templates; AI provider `none` | Claude subagent (Opus) | apps/api/** | feat/cv-messages-backend | done |
+| T-115 | Rule-based job matching (score, reasons, Recommended/Low) backend + web | Claude subagent (Sonnet) | apps/api matching + jobs, apps/web | feat/job-matching | running |
+| T-116 | Web: CV import/review, versions, tailoring diff, PDF, message drafts | todo (after T-115 frees apps/web) | apps/web | — | todo |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
 

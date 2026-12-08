@@ -79,6 +79,11 @@ class Application(IdMixin, TimestampMixin, Base):
                 "job_id is not null and status not in ('rejected', 'withdrawn', 'closed')"
             ),
         ),
+        ForeignKeyConstraint(
+            ["user_id", "resume_version_id"],
+            ["resume_version.user_id", "resume_version.id"],
+            name="fk_application_resume_version_same_user",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = _uid()
@@ -99,8 +104,11 @@ class Application(IdMixin, TimestampMixin, Base):
     channels: Mapped[list[str]] = mapped_column(
         ARRAY(String(16)), nullable=False, server_default=text("'{}'::varchar[]")
     )
-    # Placeholder until résumé versions exist: a free label for the CV sent.
+    # Free label for the CV sent (kept for applications logged before
+    # résumé versions existed); ``resume_version_id`` is the structured link.
     cv_label: Mapped[str | None] = mapped_column(String(300))
+    # The résumé version sent with this application (locked once sent).
+    resume_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     notes: Mapped[str | None] = mapped_column(Text)
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_human_reply_at: Mapped[datetime | None] = mapped_column(
@@ -186,6 +194,11 @@ class ApplicationEvent(IdMixin, Base):
             unique=True,
             postgresql_where=text("reverts_event_id is not null"),
         ),
+        ForeignKeyConstraint(
+            ["user_id", "resume_version_id"],
+            ["resume_version.user_id", "resume_version.id"],
+            name="fk_application_event_resume_version_same_user",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = _uid()
@@ -211,6 +224,8 @@ class ApplicationEvent(IdMixin, Base):
     )
     idempotency_key: Mapped[str] = mapped_column(String(200), nullable=False)
     reverts_event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # ``sent`` events: the résumé version that went out (locked).
+    resume_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 class FollowUpTask(IdMixin, TimestampMixin, Base):
