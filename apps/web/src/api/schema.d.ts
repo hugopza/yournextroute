@@ -533,16 +533,595 @@ export interface paths {
         patch: operations["update_contact"];
         trace?: never;
     };
+    "/api/v1/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Applications
+         * @description Table view. ``status`` may repeat. ``q`` matches company, title, job
+         *     title and notes.
+         */
+        get: operations["list_applications"];
+        put?: never;
+        /**
+         * Create Application
+         * @description Start an application from a job (``job_id``, kind posted) or from a
+         *     company without a job (``company_id``, kind spontaneous). 409 when an
+         *     active application for the job exists (re-applying after rejected,
+         *     withdrawn or closed is allowed). 200 when replayed.
+         */
+        post: operations["create_application"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Board
+         * @description Kanban: one column per status in pipeline order, each with its full
+         *     count and up to 100 most recently active applications.
+         */
+        get: operations["get_application_board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Applications
+         * @description CSV (UTF-8) of the user's applications with the list filters. Cells
+         *     that a spreadsheet would read as a formula are prefixed with ``'``.
+         */
+        get: operations["export_applications_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/log-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log Sent
+         * @description Quick "log sent" (one request): finds the application (by id, the
+         *     active one for the job, or the latest unsent spontaneous one at the
+         *     company) or creates it, appends a ``sent`` event, attaches the contacts,
+         *     records the channel and CV label and schedules the follow-up
+         *     (sent_at + follow-up days from settings, default 7). Idempotent with
+         *     ``idempotency_key`` (200 on replay).
+         */
+        post: operations["log_application_sent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Application
+         * @description Detail with contacts, follow-ups and the timeline (newest first).
+         */
+        get: operations["get_application"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Application
+         * @description Edit title, notes, CV label and channels. Status: use ``/status``.
+         */
+        patch: operations["update_application"];
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Status
+         * @description Manual status change (any status to any other), recorded as a
+         *     ``status_changed`` event; the returned ``event_id`` can be undone.
+         */
+        post: operations["change_application_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Event
+         * @description Log a note, a human reply, an automatic acknowledgement (never counted
+         *     as a reply, no status change), a bounce or a scheduled interview.
+         */
+        post: operations["add_application_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}/events/{event_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Event
+         * @description Append a ``reverted`` event for ``event_id`` and recompute the status
+         *     and follow-up. History is never deleted. Repeating is a no-op replay.
+         */
+        post: operations["undo_application_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach Contact */
+        post: operations["attach_application_contact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{application_id}/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Detach Contact */
+        delete: operations["detach_application_contact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follow Ups
+         * @description Follow-ups ordered by due date. ``due``: ``overdue`` (before now),
+         *     ``due`` (overdue or due within 24 h), ``upcoming`` (later), ``all``.
+         */
+        get: operations["list_follow_ups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Follow Up */
+        post: operations["complete_follow_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze Follow Up
+         * @description Move the due date to ``until`` or ``days`` from now.
+         */
+        post: operations["snooze_follow_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Follow Up
+         * @description Cancel by the user (never restored automatically).
+         */
+        post: operations["cancel_follow_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Overview
+         * @description Overview metrics for a rolling period ending now (default 7 days)
+         *     compared with the preceding period, the current pipeline, pending actions
+         *     and sync health. All metrics are derived from non-reverted application
+         *     events; see the field descriptions for the exact definitions.
+         */
+        get: operations["get_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApplicationContactOut */
+        ApplicationContactOut: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Name */
+            name: string | null;
+            /** Email */
+            email: string | null;
+            /**
+             * Contact Role
+             * @description The contact's job title.
+             */
+            contact_role: string | null;
+            /**
+             * Role
+             * @description Role of the contact in this process.
+             */
+            role: string | null;
+            /** Verification */
+            verification: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /**
+             * Attached At
+             * Format: date-time
+             */
+            attached_at: string;
+        };
+        /**
+         * ApplicationCreate
+         * @description From a job (``job_id``) or a company without a job (spontaneous).
+         */
+        ApplicationCreate: {
+            /** Job Id */
+            job_id?: string | null;
+            /** Company Id */
+            company_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Status
+             * @default saved
+             * @enum {string}
+             */
+            status: "saved" | "preparing";
+            /** Channels */
+            channels?: ("email" | "linkedin" | "web" | "other")[];
+            /** Cv Label */
+            cv_label?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+        };
+        /** ApplicationDetail */
+        ApplicationDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            company: components["schemas"]["CompanyRef"];
+            job: components["schemas"]["JobRef"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "posted" | "spontaneous";
+            /**
+             * Title
+             * @description Job title snapshot, or the target role of a spontaneous application.
+             */
+            title: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed";
+            /**
+             * Status Origin
+             * @description Origin of the event that set the current status.
+             * @enum {string}
+             */
+            status_origin: "manual" | "gmail" | "ai" | "system";
+            /** Channels */
+            channels: ("email" | "linkedin" | "web" | "other")[];
+            /** Cv Label */
+            cv_label: string | null;
+            /**
+             * Applied At
+             * @description First non-reverted sent event (projection).
+             */
+            applied_at: string | null;
+            /** Last Human Reply At */
+            last_human_reply_at: string | null;
+            /**
+             * Last Activity At
+             * Format: date-time
+             */
+            last_activity_at: string;
+            /** Contacts Count */
+            contacts_count: number;
+            open_follow_up: components["schemas"]["FollowUpOut"] | null;
+            /**
+             * Follow Up Due
+             * @description An open follow-up is due now.
+             */
+            follow_up_due: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Notes */
+            notes: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["ApplicationContactOut"][];
+            /**
+             * Events
+             * @description Timeline, newest first.
+             */
+            events: components["schemas"]["EventOut"][];
+            /** Follow Ups */
+            follow_ups: components["schemas"]["FollowUpOut"][];
+            /**
+             * Other Active At Company
+             * @description Other active applications at the same company.
+             */
+            other_active_at_company: number;
+        };
+        /**
+         * ApplicationMutation
+         * @description Result of an action that may append an event (use ``event_id`` for undo).
+         */
+        ApplicationMutation: {
+            application: components["schemas"]["ApplicationDetail"];
+            /** Event Id */
+            event_id: string | null;
+            /**
+             * Replayed
+             * @description True when the idempotency key matched an earlier request.
+             * @default false
+             */
+            replayed: boolean;
+            /**
+             * Created Application
+             * @description Log sent only: True when a new application was created.
+             * @default false
+             */
+            created_application: boolean;
+        };
+        /** ApplicationPage */
+        ApplicationPage: {
+            /** Items */
+            items: components["schemas"]["ApplicationSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ApplicationSummary */
+        ApplicationSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            company: components["schemas"]["CompanyRef"];
+            job: components["schemas"]["JobRef"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "posted" | "spontaneous";
+            /**
+             * Title
+             * @description Job title snapshot, or the target role of a spontaneous application.
+             */
+            title: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed";
+            /**
+             * Status Origin
+             * @description Origin of the event that set the current status.
+             * @enum {string}
+             */
+            status_origin: "manual" | "gmail" | "ai" | "system";
+            /** Channels */
+            channels: ("email" | "linkedin" | "web" | "other")[];
+            /** Cv Label */
+            cv_label: string | null;
+            /**
+             * Applied At
+             * @description First non-reverted sent event (projection).
+             */
+            applied_at: string | null;
+            /** Last Human Reply At */
+            last_human_reply_at: string | null;
+            /**
+             * Last Activity At
+             * Format: date-time
+             */
+            last_activity_at: string;
+            /** Contacts Count */
+            contacts_count: number;
+            open_follow_up: components["schemas"]["FollowUpOut"] | null;
+            /**
+             * Follow Up Due
+             * @description An open follow-up is due now.
+             */
+            follow_up_due: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ApplicationUpdate */
+        ApplicationUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Channels */
+            channels?: ("email" | "linkedin" | "web" | "other")[] | null;
+            /** Cv Label */
+            cv_label?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** AuthStatus */
         AuthStatus: {
             /** Setup Required */
             setup_required: boolean;
             /** Registration Open */
             registration_open: boolean;
+        };
+        /** Board */
+        Board: {
+            /** Columns */
+            columns: components["schemas"]["BoardColumn"][];
+        };
+        /** BoardColumn */
+        BoardColumn: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed";
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["ApplicationSummary"][];
         };
         /**
          * CompanyCreate
@@ -704,6 +1283,26 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** CompanyRef */
+        CompanyRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ContactAttach */
+        ContactAttach: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Role */
+            role?: string | null;
+        };
         /** ContactCreate */
         ContactCreate: {
             /**
@@ -841,6 +1440,75 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** EventCreate */
+        EventCreate: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "note" | "reply_human" | "reply_auto" | "bounce" | "interview_scheduled";
+            /** Occurred At */
+            occurred_at?: string | null;
+            /** Channel */
+            channel?: ("email" | "linkedin" | "web" | "other") | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Scheduled At
+             * @description Required for interview_scheduled.
+             */
+            scheduled_at?: string | null;
+            /** Interview Kind */
+            interview_kind?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+        };
+        /** EventOut */
+        EventOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "created" | "status_changed" | "sent" | "reply_human" | "reply_auto" | "bounce" | "interview_scheduled" | "note" | "follow_up_due" | "contact_added" | "contact_removed" | "reverted";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "gmail" | "ai" | "system";
+            /** Channel */
+            channel: ("email" | "linkedin" | "web" | "other") | null;
+            /** From Status */
+            from_status: ("saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed") | null;
+            /** To Status */
+            to_status: ("saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed") | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Explanation */
+            explanation: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Reverts Event Id */
+            reverts_event_id: string | null;
+            /** Reverted By Event Id */
+            reverted_by_event_id: string | null;
+            /** Reversible */
+            reversible: boolean;
+        };
         /** ExperienceItem */
         ExperienceItem: {
             /**
@@ -875,6 +1543,130 @@ export interface components {
              * @default []
              */
             skills: string[];
+        };
+        /** FollowUpItem */
+        FollowUpItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Source Event Id */
+            source_event_id: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Original Due At
+             * Format: date-time
+             */
+            original_due_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "cancelled";
+            /** Origin */
+            origin: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled By Event Id */
+            cancelled_by_event_id: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            company: components["schemas"]["CompanyRef"];
+            /** Application Title */
+            application_title: string | null;
+            /**
+             * Application Status
+             * @enum {string}
+             */
+            application_status: "saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed";
+            /** Overdue */
+            overdue: boolean;
+        };
+        /** FollowUpOut */
+        FollowUpOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Source Event Id */
+            source_event_id: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Original Due At
+             * Format: date-time
+             */
+            original_due_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "cancelled";
+            /** Origin */
+            origin: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled By Event Id */
+            cancelled_by_event_id: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FollowUpPage */
+        FollowUpPage: {
+            /** Items */
+            items: components["schemas"]["FollowUpItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** FollowUpSnooze */
+        FollowUpSnooze: {
+            /** Until */
+            until?: string | null;
+            /** Days */
+            days?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1001,6 +1793,20 @@ export interface components {
             /** Gone At */
             gone_at: string | null;
         };
+        /** JobRef */
+        JobRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Canonical Url */
+            canonical_url: string;
+        };
         /** JobSummary */
         JobSummary: {
             /**
@@ -1081,6 +1887,39 @@ export interface components {
             /** Level */
             level?: string | null;
         };
+        /**
+         * LogSent
+         * @description Quick "log sent": resolves or creates the application, appends a
+         *     ``sent`` event and schedules the follow-up in one transaction.
+         */
+        LogSent: {
+            /** Application Id */
+            application_id?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Company Id */
+            company_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "linkedin" | "web" | "other";
+            /** Contact Ids */
+            contact_ids?: string[];
+            /** Cv Label */
+            cv_label?: string | null;
+            /**
+             * Sent At
+             * @description Defaults to now.
+             */
+            sent_at?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1090,6 +1929,44 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /** Metric */
+        Metric: {
+            /** Current */
+            current: number;
+            /**
+             * Previous
+             * @description Same metric for the preceding period of equal length; null for 'all'.
+             */
+            previous: number | null;
+        };
+        /** Overview */
+        Overview: {
+            period: components["schemas"]["PeriodOut"];
+            metrics: components["schemas"]["OverviewMetrics"];
+            /**
+             * Pipeline
+             * @description Current count per status (snapshot, not period-based).
+             */
+            pipeline: {
+                [key: string]: number;
+            };
+            /** Pending Actions */
+            pending_actions: components["schemas"]["PendingAction"][];
+            sync: components["schemas"]["SyncStatus"];
+        };
+        /** OverviewMetrics */
+        OverviewMetrics: {
+            /** @description Visible jobs first seen in the period, excluding dismissed jobs and possible duplicates. */
+            new_opportunities: components["schemas"]["Metric"];
+            /** @description Applications whose first non-reverted sent event (or manual change to Sent) is in the period; once per application. */
+            applications_sent: components["schemas"]["Metric"];
+            /** @description Applications whose first non-reverted human reply (reply_human event or change to Replied) is in the period. Automatic acknowledgements are never counted. */
+            human_replies: components["schemas"]["Metric"];
+            /** @description Applications whose first interview_scheduled event (or change to Interview) is in the period. */
+            interviews: components["schemas"]["Metric"];
+            /** @description Distinct companies with at least one non-reverted sent event in the period (not the same as applications sent). */
+            companies_contacted: components["schemas"]["Metric"];
         };
         /** PasswordChangeRequest */
         PasswordChangeRequest: {
@@ -1103,6 +1980,49 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /** PendingAction */
+        PendingAction: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "follow_up_overdue" | "follow_up_due" | "preparing";
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Follow Up Id */
+            follow_up_id: string | null;
+            /** Company Name */
+            company_name: string;
+            /** Title */
+            title: string | null;
+            /** Due At */
+            due_at: string | null;
+        };
+        /** PeriodOut */
+        PeriodOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "7d" | "30d" | "90d" | "all";
+            /**
+             * Start
+             * @description Null for 'all'.
+             */
+            start: string | null;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Previous Start */
+            previous_start: string | null;
+            /** Previous End */
+            previous_end: string | null;
         };
         /** Problem */
         Problem: {
@@ -1406,6 +2326,26 @@ export interface components {
              */
             interval_hours: number;
         };
+        /** SourceIssue */
+        SourceIssue: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Health */
+            health: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Attempt At */
+            last_attempt_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+        };
         /** SourceList */
         SourceList: {
             /** Items */
@@ -1449,6 +2389,20 @@ export interface components {
             last_error: string | null;
             subscription: components["schemas"]["SubscriptionOut"];
             last_run: components["schemas"]["SyncRunOut"] | null;
+        };
+        /** StatusChange */
+        StatusChange: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed";
+            /** Occurred At */
+            occurred_at?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -1547,6 +2501,20 @@ export interface components {
             errors: {
                 [key: string]: unknown;
             }[];
+        };
+        /** SyncStatus */
+        SyncStatus: {
+            /**
+             * Last Sync At
+             * @description Latest sync attempt over the user's subscribed sources.
+             */
+            last_sync_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Sources Total */
+            sources_total: number;
+            /** Failing Sources */
+            failing_sources: components["schemas"]["SourceIssue"][];
         };
         /** UserCompanyOut */
         UserCompanyOut: {
@@ -3246,6 +4214,920 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_applications: {
+        parameters: {
+            query?: {
+                status?: ("saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed")[] | null;
+                kind?: ("posted" | "spontaneous") | null;
+                company_id?: string | null;
+                channel?: ("email" | "linkedin" | "web" | "other") | null;
+                has_open_follow_up?: boolean | null;
+                q?: string | null;
+                sort?: "last_activity" | "created" | "applied" | "company" | "status";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_application: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationMutation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_application_board: {
+        parameters: {
+            query?: {
+                status?: ("saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed")[] | null;
+                kind?: ("posted" | "spontaneous") | null;
+                company_id?: string | null;
+                channel?: ("email" | "linkedin" | "web" | "other") | null;
+                has_open_follow_up?: boolean | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Board"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_applications_csv: {
+        parameters: {
+            query?: {
+                status?: ("saved" | "preparing" | "sent" | "replied" | "interview" | "offer" | "rejected" | "withdrawn" | "closed")[] | null;
+                kind?: ("posted" | "spontaneous") | null;
+                company_id?: string | null;
+                channel?: ("email" | "linkedin" | "web" | "other") | null;
+                has_open_follow_up?: boolean | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_application_sent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogSent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationMutation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_application: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_application: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_application_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationMutation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_application_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationMutation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_application_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationMutation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_application_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactAttach"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    detach_application_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_follow_ups: {
+        parameters: {
+            query?: {
+                status?: ("open" | "done" | "cancelled") | null;
+                due?: "overdue" | "due" | "upcoming" | "all";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    complete_follow_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snooze_follow_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpSnooze"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_follow_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview: {
+        parameters: {
+            query?: {
+                period?: "7d" | "30d" | "90d" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
