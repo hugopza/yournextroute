@@ -6,6 +6,7 @@ export const exampleLabs = { id: '00000000-0000-4000-8000-0000000000c1', name: '
 export function appSummary(overrides: Partial<Schemas['ApplicationSummary']> = {}): Schemas['ApplicationSummary'] {
   return {
     id: '00000000-0000-4000-8000-0000000000a1',
+    resume_version_id: null,
     company: exampleLabs,
     job: { id: '00000000-0000-4000-8000-0000000000b1', title: 'Junior Backend Engineer', status: 'open', canonical_url: 'https://example.test/jobs/1' },
     kind: 'posted',
@@ -40,6 +41,7 @@ export function board(items: Schemas['ApplicationSummary'][]): Schemas['Board'] 
 export function event(overrides: Partial<Schemas['EventOut']> = {}): Schemas['EventOut'] {
   return {
     id: '00000000-0000-4000-8000-0000000000e1',
+    resume_version_id: null,
     type: 'note',
     origin: 'manual',
     channel: null,

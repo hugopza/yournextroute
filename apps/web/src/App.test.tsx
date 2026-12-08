@@ -67,7 +67,7 @@ test('nav links change the page and show an empty state without fake rows', asyn
   fireEvent.click(jobs)
   expect(screen.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible()
   expect(jobs).toHaveAttribute('aria-current', 'page')
-  expect(await screen.findByRole('heading', { level: 2, name: 'No jobs yet' })).toBeVisible()
+  expect(await screen.findByRole('heading', { level: 2, name: 'No recommended jobs right now' })).toBeVisible()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 

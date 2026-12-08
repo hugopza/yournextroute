@@ -10,6 +10,7 @@ import { descriptionText, formatDate, formatDateTime, safeHref } from '@/lib/for
 import { toastError, toastSuccess } from '@/lib/toast'
 import { useLogSentDialog } from '@/pages/applications/LogSentContext'
 import { SeniorityHint, StateBadge } from '@/pages/jobs/badges'
+import { MatchPanel } from '@/pages/jobs/match'
 
 type Job = Schemas['JobDetail']
 
@@ -86,6 +87,8 @@ function JobBody({ job }: { job: Job }) {
           <Send className="size-4" aria-hidden="true" /> Log sent
         </Button>
       </div>
+
+      <MatchPanel match={job.match} />
 
       <dl className="grid grid-cols-2 gap-3">
         <Meta label="Company">

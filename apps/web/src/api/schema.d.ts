@@ -385,6 +385,10 @@ export interface paths {
          * List Jobs
          * @description Jobs from the shared catalog plus the user's private ones. Dismissed jobs
          *     are hidden unless ``state=dismissed`` or ``include_dismissed=true``.
+         *
+         *     ``fit=recommended`` keeps jobs scoring at least ``min_score`` without a
+         *     seniority flag; ``fit=low`` returns the rest (never deleted, always
+         *     recoverable); ``sort=match`` orders by compatibility score.
          */
         get: operations["list_jobs"];
         put?: never;
@@ -850,10 +854,439 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description Download one of the caller's files (another user's file is 404). Always
+         *     ``Content-Disposition: attachment`` with ``nosniff``; never rendered inline.
+         */
+        get: operations["download_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resumes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Resume
+         * @description Upload a CV (PDF/DOCX). The original is stored untouched; the parsed
+         *     draft is returned for review. Nothing else is saved until confirmed.
+         */
+        post: operations["import_resume_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resumes/import/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Import
+         * @description Save the reviewed draft as an ``original_import`` version and, only if
+         *     ``apply_to_profile`` is true, replace the profile facts (new profile
+         *     version).
+         */
+        post: operations["confirm_resume_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Resumes */
+        get: operations["list_resumes"];
+        put?: never;
+        /** Create Resume */
+        post: operations["create_resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resumes/{resume_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Resume */
+        get: operations["get_resume"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Resume */
+        patch: operations["update_resume"];
+        trace?: never;
+    };
+    "/api/v1/resume-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["get_resume_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resume-versions/{version_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Version
+         * @description Manual edit: creates a new version; the source (even if sent) never
+         *     changes. Identical content returns the source version.
+         */
+        post: operations["edit_resume_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resume-versions/{version_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Version
+         * @description Copy an older version into a new head version.
+         */
+        post: operations["restore_resume_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resume-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diff Version
+         * @description Item-level diff of ``version_id`` against ``against`` (default: its
+         *     parent), keyed by stable fact ids.
+         */
+        get: operations["diff_resume_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resume-versions/{version_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exports */
+        get: operations["list_resume_version_exports"];
+        put?: never;
+        /**
+         * Export Version
+         * @description Render the version (PDF via Typst, or basic DOCX) and store the file;
+         *     download it through ``file.download_url``.
+         */
+        post: operations["export_resume_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tailorings */
+        get: operations["list_tailorings"];
+        put?: never;
+        /**
+         * Create Tailoring
+         * @description Deterministic suggestion for a job or company: reorder skills,
+         *     projects and bullets by relevance and hide unrelated projects. No text is
+         *     rewritten (AI is disabled).
+         */
+        post: operations["create_tailoring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings/{tailoring_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tailoring */
+        get: operations["get_tailoring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings/{tailoring_id}/patches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Patch
+         * @description Add your own change (incl. text rewrites). It is validated against
+         *     your confirmed facts; an invalid change is kept with its issues.
+         */
+        post: operations["add_tailoring_patch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings/{tailoring_id}/patches/{patch_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Patch */
+        post: operations["decide_tailoring_patch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings/{tailoring_id}/materialise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Materialise
+         * @description Create the tailored version from the accepted changes.
+         */
+        post: operations["materialise_tailoring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tailorings/{tailoring_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard */
+        post: operations["discard_tailoring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate
+         * @description Draft a message from a deterministic template using only confirmed
+         *     profile facts, the job, the company name and a detail you verified.
+         *     Missing facts become [placeholders]; nothing is sent.
+         */
+        post: operations["generate_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Messages */
+        get: operations["list_messages"];
+        put?: never;
+        /** Create */
+        post: operations["create_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_message"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_message"];
+        options?: never;
+        head?: never;
+        /**
+         * Update
+         * @description Edit a draft (a used message is frozen: 409).
+         */
+        patch: operations["update_message"];
+        trace?: never;
+    };
+    "/api/v1/messages/{message_id}/mark-used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Used
+         * @description You sent it (manually). Freezes the draft and locks the attached CV.
+         */
+        post: operations["mark_message_used"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Status
+         * @description Which AI provider is configured. ``none`` = all features deterministic.
+         */
+        get: operations["get_ai_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIStatus */
+        AIStatus: {
+            /** Provider */
+            provider: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Available Providers */
+            available_providers: string[];
+            /** Note */
+            note: string;
+        };
         /** ApplicationContactOut */
         ApplicationContactOut: {
             /**
@@ -948,6 +1381,11 @@ export interface components {
             channels: ("email" | "linkedin" | "web" | "other")[];
             /** Cv Label */
             cv_label: string | null;
+            /**
+             * Resume Version Id
+             * @description The résumé version sent (locked once the application is sent).
+             */
+            resume_version_id: string | null;
             /**
              * Applied At
              * @description First non-reverted sent event (projection).
@@ -1058,6 +1496,11 @@ export interface components {
             /** Cv Label */
             cv_label: string | null;
             /**
+             * Resume Version Id
+             * @description The résumé version sent (locked once the application is sent).
+             */
+            resume_version_id: string | null;
+            /**
              * Applied At
              * @description First non-reverted sent event (projection).
              */
@@ -1096,6 +1539,11 @@ export interface components {
             channels?: ("email" | "linkedin" | "web" | "other")[] | null;
             /** Cv Label */
             cv_label?: string | null;
+            /**
+             * Resume Version Id
+             * @description Link a résumé version; it is locked if the application was sent.
+             */
+            resume_version_id?: string | null;
             /** Notes */
             notes?: string | null;
         };
@@ -1105,6 +1553,28 @@ export interface components {
             setup_required: boolean;
             /** Registration Open */
             registration_open: boolean;
+        };
+        /** Basics */
+        Basics: {
+            /** Name */
+            name?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Profiles
+             * @default []
+             */
+            profiles: components["schemas"]["Profile"][];
         };
         /** Board */
         Board: {
@@ -1122,6 +1592,15 @@ export interface components {
             count: number;
             /** Items */
             items: components["schemas"]["ApplicationSummary"][];
+        };
+        /** Body_import_resume_file */
+        Body_import_resume_file: {
+            /**
+             * File
+             * Format: binary
+             * @description PDF or DOCX, at most 5 MB.
+             */
+            file: string;
         };
         /**
          * CompanyCreate
@@ -1420,25 +1899,14 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
-        /** EducationItem */
-        EducationItem: {
-            /**
-             * Confirmed
-             * @default true
-             */
-            confirmed: boolean;
-            /** Institution */
-            institution: string;
-            /** Degree */
-            degree?: string | null;
-            /** Field Of Study */
-            field_of_study?: string | null;
-            /** Start Date */
-            start_date?: string | null;
-            /** End Date */
-            end_date?: string | null;
-            /** Description */
-            description?: string | null;
+        /** ContentDiff */
+        ContentDiff: {
+            /** Basics */
+            basics: components["schemas"]["FieldChange"][];
+            /** Sections */
+            sections: components["schemas"]["SectionDiff"][];
+            /** Changed Items */
+            changed_items: number;
         };
         /** EventCreate */
         EventCreate: {
@@ -1508,6 +1976,11 @@ export interface components {
             reverted_by_event_id: string | null;
             /** Reversible */
             reversible: boolean;
+            /**
+             * Resume Version Id
+             * @description Sent events: the résumé version that went out.
+             */
+            resume_version_id: string | null;
         };
         /** ExperienceItem */
         ExperienceItem: {
@@ -1543,6 +2016,52 @@ export interface components {
              * @default []
              */
             skills: string[];
+        };
+        /** ExportOut */
+        ExportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Resume Version Id
+             * Format: uuid
+             */
+            resume_version_id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "docx";
+            /** Template */
+            template: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            file: components["schemas"]["StoredFileOut"];
+        };
+        /** ExportRequest */
+        ExportRequest: {
+            /**
+             * Format
+             * @default pdf
+             * @enum {string}
+             */
+            format: "pdf" | "docx";
+        };
+        /** FieldChange */
+        FieldChange: {
+            /** Field */
+            field: string;
+            /** Before */
+            before: unknown;
+            /** After */
+            after: unknown;
+            /** Tokens */
+            tokens?: components["schemas"]["TextToken"][] | null;
         };
         /** FollowUpItem */
         FollowUpItem: {
@@ -1673,6 +2192,124 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Highlight */
+        Highlight: {
+            /** Id */
+            id?: string;
+            /** Text */
+            text: string;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+        };
+        /** HighlightDiff */
+        HighlightDiff: {
+            /** Id */
+            id: string;
+            /** Changes */
+            changes: ("added" | "removed" | "moved" | "hidden" | "shown" | "modified")[];
+            /** Position Before */
+            position_before: number | null;
+            /** Position After */
+            position_after: number | null;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string | null;
+            /** Tokens */
+            tokens?: components["schemas"]["TextToken"][] | null;
+        };
+        /** ImportConfirm */
+        ImportConfirm: {
+            /**
+             * Source File Id
+             * Format: uuid
+             */
+            source_file_id: string;
+            /** Name */
+            name: string;
+            /** @description The reviewed (possibly edited) draft. */
+            content: components["schemas"]["ResumeContent"];
+            /**
+             * Apply To Profile
+             * @description Also replace the profile facts (creates a profile version).
+             * @default false
+             */
+            apply_to_profile: boolean;
+            /** @description Reviewed profile facts; derived from ``content`` when omitted. */
+            profile_facts?: components["schemas"]["ProfileFacts"] | null;
+        };
+        /** ImportConfirmed */
+        ImportConfirmed: {
+            resume: components["schemas"]["ResumeOut"];
+            version: components["schemas"]["ResumeVersionOut"];
+            /** Profile Version Id */
+            profile_version_id: string | null;
+            /** Profile Warnings */
+            profile_warnings: string[];
+        };
+        /**
+         * ImportDraft
+         * @description Parsed draft for review. Nothing is saved except the original file:
+         *     confirm with ``POST /resumes/import/confirm``.
+         */
+        ImportDraft: {
+            source_file: components["schemas"]["StoredFileOut"];
+            draft: components["schemas"]["ResumeContent"];
+            /** @description Profile facts derived from the draft (all unconfirmed). */
+            suggested_profile: components["schemas"]["ProfileFacts"];
+            /** Sections Detected */
+            sections_detected: string[];
+            /** Unparsed Sections */
+            unparsed_sections: components["schemas"]["UnparsedSection"][];
+            /** Warnings */
+            warnings: string[];
+            stats: components["schemas"]["ImportStats"];
+            /** Notice */
+            notice: string;
+        };
+        /** ImportStats */
+        ImportStats: {
+            /** Lines */
+            lines: number;
+            /** Pages */
+            pages: number;
+            /** Work */
+            work: number;
+            /** Education */
+            education: number;
+            /** Projects */
+            projects: number;
+            /** Skills */
+            skills: number;
+            /** Languages */
+            languages: number;
+        };
+        /** ItemDiff */
+        ItemDiff: {
+            /** Item Id */
+            item_id: string;
+            /** Label */
+            label: string;
+            /** Changes */
+            changes: ("added" | "removed" | "moved" | "hidden" | "shown" | "modified")[];
+            /** Position Before */
+            position_before: number | null;
+            /** Position After */
+            position_after: number | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: components["schemas"]["FieldChange"][];
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: components["schemas"]["HighlightDiff"][];
+        };
         /** JobDetail */
         JobDetail: {
             /**
@@ -1740,6 +2377,8 @@ export interface components {
             state: "new" | "saved" | "dismissed";
             /** Has Notes */
             has_notes: boolean;
+            /** @description Compatibility with the requesting user's profile (deterministic rules; not a probability of being hired). */
+            match?: components["schemas"]["Match"] | null;
             /**
              * Description Html Safe
              * @description Sanitised (nh3 allowlist) HTML. Raw source HTML is never returned.
@@ -1874,18 +2513,15 @@ export interface components {
             state: "new" | "saved" | "dismissed";
             /** Has Notes */
             has_notes: boolean;
+            /** @description Compatibility with the requesting user's profile (deterministic rules; not a probability of being hired). */
+            match?: components["schemas"]["Match"] | null;
         };
-        /** LanguageItem */
-        LanguageItem: {
-            /**
-             * Confirmed
-             * @default true
-             */
-            confirmed: boolean;
-            /** Language */
-            language: string;
-            /** Level */
-            level?: string | null;
+        /** Keyword */
+        Keyword: {
+            /** Skill */
+            skill: string;
+            /** Count */
+            count: number;
         };
         /**
          * LogSent
@@ -1911,6 +2547,11 @@ export interface components {
             /** Cv Label */
             cv_label?: string | null;
             /**
+             * Resume Version Id
+             * @description The résumé version sent. It is locked (never modifiable again) and recorded on the event and the application.
+             */
+            resume_version_id?: string | null;
+            /**
              * Sent At
              * @description Defaults to now.
              */
@@ -1929,6 +2570,261 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /**
+         * Match
+         * @description Compatibility between one job and the requesting user's profile.
+         *
+         *     A compatibility score, not a probability of being hired.
+         */
+        Match: {
+            /**
+             * Score
+             * @description 0-100; null when the profile has no data to compare.
+             */
+            score: number | null;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "strong" | "good" | "stretch" | "low" | "unknown";
+            /** Strengths */
+            strengths: string[];
+            /** Gaps */
+            gaps: string[];
+            /** Hard Flags */
+            hard_flags: components["schemas"]["MatchFlag"][];
+            /** Evidence */
+            evidence: components["schemas"]["MatchEvidence"][];
+            /** Dimensions */
+            dimensions: components["schemas"]["MatchDimension"][];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /**
+             * Coverage
+             * @description Share of the weights that could be assessed.
+             */
+            coverage: number;
+            /**
+             * Blocks Recommended
+             * @description True when a seniority flag keeps the job out of Recommended.
+             */
+            blocks_recommended: boolean;
+            /** Profile Empty */
+            profile_empty: boolean;
+            /** Rules Version */
+            rules_version: string;
+        };
+        /** MatchDimension */
+        MatchDimension: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "experience" | "skills" | "role" | "company_type" | "location";
+            /** Weight */
+            weight: number;
+            /**
+             * Score
+             * @description 0-100, or null when it could not be assessed.
+             */
+            score: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** MatchEvidence */
+        MatchEvidence: {
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "experience" | "skills" | "role" | "company_type" | "location";
+            /**
+             * Quote
+             * @description Text quoted from the job posting.
+             */
+            quote: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** MatchFlag */
+        MatchFlag: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "seniority" | "years";
+            /** Message */
+            message: string;
+            /** Quote */
+            quote?: string | null;
+        };
+        /** MessageCheck */
+        MessageCheck: {
+            /** Rule */
+            rule: string;
+            /** Ok */
+            ok: boolean;
+            /** Detail */
+            detail: string;
+        };
+        /**
+         * MessageCreate
+         * @description A message written by hand.
+         */
+        MessageCreate: {
+            /** Application Id */
+            application_id?: string | null;
+            /** Company Id */
+            company_id?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Contact Id */
+            contact_id?: string | null;
+            /**
+             * Attached Cv Version Id
+             * @description The CV version attached; the text may say so only when set.
+             */
+            attached_cv_version_id?: string | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "linkedin_invite" | "linkedin_message" | "cover_letter" | "follow_up";
+            /** Subject */
+            subject?: string | null;
+            /** Body */
+            body: string;
+            /** Max Chars */
+            max_chars?: number | null;
+        };
+        /**
+         * MessageGenerate
+         * @description Draft from a deterministic template (no AI).
+         */
+        MessageGenerate: {
+            /** Application Id */
+            application_id?: string | null;
+            /** Company Id */
+            company_id?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Contact Id */
+            contact_id?: string | null;
+            /**
+             * Attached Cv Version Id
+             * @description The CV version attached; the text may say so only when set.
+             */
+            attached_cv_version_id?: string | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "linkedin_invite" | "linkedin_message" | "cover_letter" | "follow_up";
+            /**
+             * Verified Detail
+             * @description Something about the company you verified yourself. Without it the draft keeps a [placeholder] instead of inventing one.
+             */
+            verified_detail?: string | null;
+            /**
+             * Max Chars
+             * @description LinkedIn invite limit (default 200, max 300).
+             */
+            max_chars?: number | null;
+            /** Language */
+            language?: "en" | null;
+        };
+        /** MessageOut */
+        MessageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "linkedin_invite" | "linkedin_message" | "cover_letter" | "follow_up";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "used";
+            /** Subject */
+            subject: string | null;
+            /** Body */
+            body: string;
+            /** Application Id */
+            application_id: string | null;
+            /** Company Id */
+            company_id: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Contact Id */
+            contact_id: string | null;
+            /** Attached Cv Version Id */
+            attached_cv_version_id: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "template" | "manual";
+            /** Template Version */
+            template_version: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Language */
+            language: string;
+            /**
+             * Max Chars
+             * @description LinkedIn invite character limit.
+             */
+            max_chars: number | null;
+            /**
+             * Placeholders
+             * @description Unresolved [placeholders] in the text.
+             */
+            placeholders: string[];
+            /** Missing Info */
+            missing_info: string[];
+            /** Checks */
+            checks: components["schemas"]["MessageCheck"][];
+            /** Warnings */
+            warnings: string[];
+            /** Used At */
+            used_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** MessagePage */
+        MessagePage: {
+            /** Items */
+            items: components["schemas"]["MessageOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** MessageUpdate */
+        MessageUpdate: {
+            /** Subject */
+            subject?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Contact Id */
+            contact_id?: string | null;
+            /** Attached Cv Version Id */
+            attached_cv_version_id?: string | null;
         };
         /** Metric */
         Metric: {
@@ -1980,6 +2876,73 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /** Patch */
+        Patch: {
+            /** Id */
+            id: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "reorder" | "hide" | "show" | "rewrite";
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "work" | "education" | "projects" | "skills" | "languages" | "highlights" | "basics";
+            /**
+             * Parent Id
+             * @description Item owning the highlights (section=highlights).
+             */
+            parent_id?: string | null;
+            /** Target Id */
+            target_id?: string | null;
+            /** Order */
+            order?: string[] | null;
+            /** Field */
+            field?: ("text" | "summary" | "description" | "label") | null;
+            /** New Text */
+            new_text?: string | null;
+            /** Before Text */
+            before_text?: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "system" | "user";
+            /**
+             * Matched Keywords
+             * @default []
+             */
+            matched_keywords: string[];
+            /**
+             * Status
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "rejected";
+            validation: components["schemas"]["PatchValidation"];
+        };
+        /** PatchDecision */
+        PatchDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "rejected" | "pending";
+        };
+        /** PatchValidation */
+        PatchValidation: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Issues
+             * @default []
+             */
+            issues: string[];
         };
         /** PendingAction */
         PendingAction: {
@@ -2042,6 +3005,15 @@ export interface components {
                 [key: string]: unknown;
             }[] | null;
         };
+        /** Profile */
+        Profile: {
+            /** Network */
+            network?: string | null;
+            /** Url */
+            url: string;
+            /** Username */
+            username?: string | null;
+        };
         /** ProfileFacts */
         ProfileFacts: {
             /** Headline */
@@ -2057,22 +3029,22 @@ export interface components {
              * Education
              * @default []
              */
-            education: components["schemas"]["EducationItem"][];
+            education: components["schemas"]["app__modules__profile__schemas__EducationItem"][];
             /**
              * Projects
              * @default []
              */
-            projects: components["schemas"]["ProjectItem"][];
+            projects: components["schemas"]["app__modules__profile__schemas__ProjectItem"][];
             /**
              * Languages
              * @default []
              */
-            languages: components["schemas"]["LanguageItem"][];
+            languages: components["schemas"]["app__modules__profile__schemas__LanguageItem"][];
             /**
              * Skills
              * @default []
              */
-            skills: components["schemas"]["SkillItem"][];
+            skills: components["schemas"]["app__modules__profile__schemas__SkillItem"][];
         };
         /** ProfileOut */
         ProfileOut: {
@@ -2183,31 +3155,6 @@ export interface components {
              */
             created_at: string;
         };
-        /** ProjectItem */
-        ProjectItem: {
-            /**
-             * Confirmed
-             * @default true
-             */
-            confirmed: boolean;
-            /** Name */
-            name: string;
-            /** Role */
-            role?: string | null;
-            /** Url */
-            url?: string | null;
-            /** Start Date */
-            start_date?: string | null;
-            /** End Date */
-            end_date?: string | null;
-            /** Description */
-            description?: string | null;
-            /**
-             * Skills
-             * @default []
-             */
-            skills: string[];
-        };
         /** RegisterRequest */
         RegisterRequest: {
             /** Email */
@@ -2224,6 +3171,218 @@ export interface components {
              * @default UTC
              */
             timezone: string;
+        };
+        /** ResumeContent */
+        ResumeContent: {
+            /**
+             * Schema Version
+             * @default cv.v1
+             * @constant
+             */
+            schema_version: "cv.v1";
+            /**
+             * @default {
+             *       "profiles": []
+             *     }
+             */
+            basics: components["schemas"]["Basics"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["WorkItem"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["app__modules__resumes__cv_schema__EducationItem"][];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["app__modules__resumes__cv_schema__ProjectItem"][];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: components["schemas"]["app__modules__resumes__cv_schema__SkillItem"][];
+            /**
+             * Languages
+             * @default []
+             */
+            languages: components["schemas"]["app__modules__resumes__cv_schema__LanguageItem"][];
+        };
+        /**
+         * ResumeCreate
+         * @description A résumé written by hand (no file). Items without ``id`` get one.
+         */
+        ResumeCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Is Base
+             * @default true
+             */
+            is_base: boolean;
+            content: components["schemas"]["ResumeContent"];
+        };
+        /** ResumeDetail */
+        ResumeDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Is Base */
+            is_base: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            latest_version: components["schemas"]["ResumeVersionSummary"] | null;
+            /** Versions Count */
+            versions_count: number;
+            /**
+             * Versions
+             * @description Newest first.
+             */
+            versions: components["schemas"]["ResumeVersionSummary"][];
+        };
+        /** ResumeOut */
+        ResumeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Is Base */
+            is_base: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            latest_version: components["schemas"]["ResumeVersionSummary"] | null;
+            /** Versions Count */
+            versions_count: number;
+        };
+        /** ResumeUpdate */
+        ResumeUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Is Base */
+            is_base?: boolean | null;
+        };
+        /** ResumeVersionOut */
+        ResumeVersionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Resume Id
+             * Format: uuid
+             */
+            resume_id: string;
+            /** Version No */
+            version_no: number;
+            /** Parent Version Id */
+            parent_version_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "original_import" | "manual" | "tailored";
+            /** Content Hash */
+            content_hash: string;
+            /** Source File Id */
+            source_file_id: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Company Id */
+            company_id: string | null;
+            /** Change Notes */
+            change_notes: {
+                [key: string]: unknown;
+            };
+            /**
+             * Locked At
+             * @description Set when the version was sent; it can never change.
+             */
+            locked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            content: components["schemas"]["ResumeContent"];
+        };
+        /** ResumeVersionSummary */
+        ResumeVersionSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Resume Id
+             * Format: uuid
+             */
+            resume_id: string;
+            /** Version No */
+            version_no: number;
+            /** Parent Version Id */
+            parent_version_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "original_import" | "manual" | "tailored";
+            /** Content Hash */
+            content_hash: string;
+            /** Source File Id */
+            source_file_id: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Company Id */
+            company_id: string | null;
+            /** Change Notes */
+            change_notes: {
+                [key: string]: unknown;
+            };
+            /**
+             * Locked At
+             * @description Set when the version was sent; it can never change.
+             */
+            locked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SectionDiff */
+        SectionDiff: {
+            /** Section */
+            section: string;
+            /** Items */
+            items: components["schemas"]["ItemDiff"][];
         };
         /** @enum {string} */
         SeniorityLevel: "intern" | "graduate" | "junior" | "entry" | "senior" | "staff" | "principal" | "lead";
@@ -2285,20 +3444,6 @@ export interface components {
              * Format: password
              */
             setup_token: string;
-        };
-        /** SkillItem */
-        SkillItem: {
-            /**
-             * Confirmed
-             * @default true
-             */
-            confirmed: boolean;
-            /** Name */
-            name: string;
-            /** Level */
-            level?: string | null;
-            /** Years */
-            years?: number | null;
         };
         /**
          * SourceCreate
@@ -2403,6 +3548,31 @@ export interface components {
             note?: string | null;
             /** Idempotency Key */
             idempotency_key?: string | null;
+        };
+        /** StoredFileOut */
+        StoredFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Original Name */
+            original_name: string;
+            /** Mime */
+            mime: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Download Url */
+            download_url: string;
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -2516,6 +3686,81 @@ export interface components {
             /** Failing Sources */
             failing_sources: components["schemas"]["SourceIssue"][];
         };
+        /** TailoringCreate */
+        TailoringCreate: {
+            /**
+             * Base Version Id
+             * Format: uuid
+             */
+            base_version_id: string;
+            /** Job Id */
+            job_id?: string | null;
+            /** Company Id */
+            company_id?: string | null;
+        };
+        /** TailoringOut */
+        TailoringOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Base Version Id
+             * Format: uuid
+             */
+            base_version_id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Company Id */
+            company_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "materialised" | "discarded";
+            /** Engine */
+            engine: string;
+            /** Keywords */
+            keywords: components["schemas"]["Keyword"][];
+            /** Patches */
+            patches: components["schemas"]["Patch"][];
+            /** Result Version Id */
+            result_version_id: string | null;
+            /**
+             * Ai Used
+             * @description Always false: the 'none' AI provider is active.
+             * @default false
+             */
+            ai_used: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TextToken */
+        TextToken: {
+            /**
+             * T
+             * @enum {string}
+             */
+            t: "equal" | "del" | "ins";
+            /** Text */
+            text: string;
+        };
+        /** UnparsedSection */
+        UnparsedSection: {
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: string[];
+        };
         /** UserCompanyOut */
         UserCompanyOut: {
             /**
@@ -2598,6 +3843,34 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * UserPatchCreate
+         * @description A change written by the user. ``rewrite`` is only possible here.
+         */
+        UserPatchCreate: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "reorder" | "hide" | "show" | "rewrite";
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "work" | "education" | "projects" | "skills" | "languages" | "highlights" | "basics";
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Target Id */
+            target_id?: string | null;
+            /** Order */
+            order?: string[] | null;
+            /** Field */
+            field?: ("text" | "summary" | "description" | "label") | null;
+            /** New Text */
+            new_text?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2610,6 +3883,219 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VersionEdit
+         * @description Full replacement content; creates a new ``manual`` version (the
+         *     edited version is never changed). Items without ``id`` get one.
+         */
+        VersionEdit: {
+            content: components["schemas"]["ResumeContent"];
+            /** Note */
+            note?: string | null;
+        };
+        /** WorkItem */
+        WorkItem: {
+            /** Id */
+            id?: string;
+            /**
+             * Name
+             * @description Employer.
+             */
+            name?: string | null;
+            /** Position */
+            position?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /**
+             * Keywords
+             * @default []
+             */
+            keywords: string[];
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+        };
+        /** EducationItem */
+        app__modules__profile__schemas__EducationItem: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+            /** Institution */
+            institution: string;
+            /** Degree */
+            degree?: string | null;
+            /** Field Of Study */
+            field_of_study?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** LanguageItem */
+        app__modules__profile__schemas__LanguageItem: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+            /** Language */
+            language: string;
+            /** Level */
+            level?: string | null;
+        };
+        /** ProjectItem */
+        app__modules__profile__schemas__ProjectItem: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+            /** Name */
+            name: string;
+            /** Role */
+            role?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+        };
+        /** SkillItem */
+        app__modules__profile__schemas__SkillItem: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+            /** Name */
+            name: string;
+            /** Level */
+            level?: string | null;
+            /** Years */
+            years?: number | null;
+        };
+        /** EducationItem */
+        app__modules__resumes__cv_schema__EducationItem: {
+            /** Id */
+            id?: string;
+            /** Institution */
+            institution?: string | null;
+            /**
+             * Study Type
+             * @description Degree.
+             */
+            study_type?: string | null;
+            /** Area */
+            area?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Score */
+            score?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+        };
+        /** LanguageItem */
+        app__modules__resumes__cv_schema__LanguageItem: {
+            /** Id */
+            id?: string;
+            /** Language */
+            language: string;
+            /** Fluency */
+            fluency?: string | null;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+        };
+        /** ProjectItem */
+        app__modules__resumes__cv_schema__ProjectItem: {
+            /** Id */
+            id?: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /**
+             * Keywords
+             * @default []
+             */
+            keywords: string[];
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+        };
+        /** SkillItem */
+        app__modules__resumes__cv_schema__SkillItem: {
+            /** Id */
+            id?: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category?: string | null;
+            /** Level */
+            level?: string | null;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
         };
     };
     responses: never;
@@ -3639,7 +5125,9 @@ export interface operations {
                 state?: ("new" | "saved" | "dismissed") | null;
                 include_dismissed?: boolean;
                 source_id?: string | null;
-                sort?: "newest" | "oldest" | "posted" | "last_seen" | "title" | "company";
+                sort?: "newest" | "oldest" | "posted" | "last_seen" | "title" | "company" | "match";
+                fit?: "all" | "recommended" | "low";
+                min_score?: number;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -5137,6 +6625,1416 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    download_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, always as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_resume_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_resume_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirm_resume_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportConfirmed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_resumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_resume_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeVersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_resume_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeVersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore_resume_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeVersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diff_resume_version: {
+        parameters: {
+            query?: {
+                against?: string | null;
+            };
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDiff"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_resume_version_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_resume_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_tailorings: {
+        parameters: {
+            query?: {
+                base_version_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_tailoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailoringCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tailoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailoring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_tailoring_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailoring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_tailoring_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailoring_id: string;
+                patch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    materialise_tailoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailoring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeVersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    discard_tailoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailoring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageGenerate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_messages: {
+        parameters: {
+            query?: {
+                application_id?: string | null;
+                company_id?: string | null;
+                status?: ("draft" | "used") | null;
+                channel?: ("email" | "linkedin_invite" | "linkedin_message" | "cover_letter" | "follow_up") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mark_message_used: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ai_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
