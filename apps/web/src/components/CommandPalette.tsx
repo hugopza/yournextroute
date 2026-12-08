@@ -13,6 +13,7 @@ import { pages } from '@/lib/pages'
 import { setTheme } from '@/lib/theme'
 import { useSyncAllWithToast } from '@/lib/sync'
 import { toastComingSoon } from '@/lib/toast'
+import { useLogSentDialog } from '@/pages/applications/LogSentContext'
 
 type CommandPaletteProps = {
   open: boolean
@@ -47,6 +48,7 @@ const quickActions = [
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate()
   const syncAll = useSyncAllWithToast()
+  const logSent = useLogSentDialog()
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -99,7 +101,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             Sync now
           </Item>
           {quickActions.map(({ label, icon, hint }) => (
-            <Item key={label} value={label} icon={icon} hint={hint} onSelect={run(() => toastComingSoon(label))}>
+            <Item key={label} value={label} icon={icon} hint={hint} onSelect={run(() => (label === 'Log application' ? logSent() : toastComingSoon(label)))}>
               {label}
             </Item>
           ))}
