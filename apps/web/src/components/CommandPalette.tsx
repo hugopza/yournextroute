@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { pages } from '@/lib/pages'
 import { setTheme } from '@/lib/theme'
+import { useSyncAllWithToast } from '@/lib/sync'
 import { toastComingSoon } from '@/lib/toast'
 
 type CommandPaletteProps = {
@@ -41,11 +42,11 @@ const quickActions = [
   { label: 'Add job', icon: BriefcaseBusiness, hint: 'N J' },
   { label: 'Add company', icon: Building2, hint: 'N C' },
   { label: 'Log application', icon: ClipboardPen, hint: 'N A' },
-  { label: 'Sync now', icon: RefreshCw, hint: 'S' },
 ]
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate()
+  const syncAll = useSyncAllWithToast()
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -94,6 +95,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           ))}
         </Command.Group>
         <Command.Group heading="Create and actions" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-micro [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.04em] [&_[cmdk-group-heading]]:text-muted-foreground">
+          <Item value="Sync now" icon={RefreshCw} onSelect={run(syncAll.run)}>
+            Sync now
+          </Item>
           {quickActions.map(({ label, icon, hint }) => (
             <Item key={label} value={label} icon={icon} hint={hint} onSelect={run(() => toastComingSoon(label))}>
               {label}

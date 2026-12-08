@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
@@ -14,7 +15,15 @@ beforeEach(() => {
   // cmdk measures its list with ResizeObserver / scrollIntoView.
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   Element.prototype.scrollIntoView = vi.fn()
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ status: 'ok', version: '0.1.0' })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(input instanceof Request ? input.url : input, 'http://localhost')
+      if (url.pathname === '/api/v1/jobs' || url.pathname === '/api/v1/companies') return Response.json({ items: [], next_cursor: null })
+      if (url.pathname === '/api/v1/sources') return Response.json({ items: [] })
+      return Response.json({ status: 'ok', version: '0.1.0' })
+    }),
+  )
 })
 
 afterEach(() => {
@@ -23,10 +32,13 @@ afterEach(() => {
 })
 
 function renderApp(path = '/') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -36,7 +48,7 @@ test('renders the shell with nav, local mode indicator and API status', async ()
   expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
   expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
-    'Overview', 'Jobs', 'Companies', 'Applications', 'Sources', 'My Profile', 'Settings',
+    'Overview', 'Jobs', 'Companies', 'Startups', 'Applications', 'Sources', 'My Profile', 'Settings',
   ])
   expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByText('Local mode: sync runs only while the app is open')).toBeVisible()
@@ -45,7 +57,7 @@ test('renders the shell with nav, local mode indicator and API status', async ()
   expect(fetch).toHaveBeenCalledWith('/api/health', expect.objectContaining({ cache: 'no-store' }))
 })
 
-test('nav links change the page and show an empty state without fake rows', () => {
+test('nav links change the page and show an empty state without fake rows', async () => {
   renderApp()
   const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
 
@@ -53,7 +65,7 @@ test('nav links change the page and show an empty state without fake rows', () =
   fireEvent.click(jobs)
   expect(screen.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible()
   expect(jobs).toHaveAttribute('aria-current', 'page')
-  expect(screen.getByRole('heading', { level: 2, name: 'No jobs yet' })).toBeVisible()
+  expect(await screen.findByRole('heading', { level: 2, name: 'No jobs yet' })).toBeVisible()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
@@ -79,10 +91,10 @@ test('Ctrl+K opens the command palette and navigates', () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Companies' })).toBeVisible()
 })
 
-test('quick actions show a Coming soon toast', async () => {
+test('quick actions not built yet show a Coming soon toast', async () => {
   renderApp()
   fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /Sync now/ }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /Add job/ }))
   expect(await screen.findByText('Coming soon')).toBeVisible()
 })
 
@@ -99,4 +111,11 @@ test('g then j navigates, but not while typing in an input', () => {
   fireEvent.keyDown(input, { key: 'o' })
   expect(screen.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible()
   input.remove()
+})
+
+test('g then t navigates to Startups', () => {
+  renderApp()
+  fireEvent.keyDown(document.body, { key: 'g' })
+  fireEvent.keyDown(document.body, { key: 't' })
+  expect(screen.getByRole('heading', { level: 1, name: 'Startups' })).toBeVisible()
 })
