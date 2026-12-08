@@ -17,7 +17,17 @@ Status: `todo` · `running` · `review` · `done` · `blocked`. Owner = agent + 
 Acceptance (research tasks): sources cited with access date, verified vs. marketing claims separated, concrete MVP recommendations, risks. No fabricated facts.
 Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps; `/api/health` returns 200; README commands documented; no secrets.
 
-## Phase 1+ — to be refined after Phase 0 consolidation
+## Phase 1 — Foundations (round 1, parallel, separate worktrees/branches)
+
+| ID | Task | Owner (model) | Files (exclusive) | Branch | Status |
+|---|---|---|---|---|---|
+| T-101 | Backend foundations: identity (user, session, Argon2id, cookie auth, first-run owner), user_settings, profile + profile_version CRUD, RLS + two-user isolation tests, openapi.json | Claude subagent (Opus) | apps/api/** except app/modules/connectors/** and tests/connectors/** | feat/foundations | running |
+| T-102 | ATS connectors: contract, Greenhouse + Ashby adapters, normalization, dedup keys, safe HTTP fetcher; pure module, no DB | Codex (gpt-6.2-sol, medium) | apps/api/app/modules/connectors/**, apps/api/tests/connectors/** | feat/connectors | running |
+| T-103 | Web design system + shell per UX.md: tokens, sidebar, cmd palette, toasts, local-mode indicator, shared table/pill/badge/empty-state components | Claude subagent (Sonnet) | apps/web/** | feat/web-shell | running |
+
+Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
+
+## Phase 1+ — next rounds
 - T-1xx Foundations: DB + migrations, auth (local single-user + multi-user ready), profile CRUD, nav shell, dual theme, fictional seed.
 - T-2xx Jobs & companies: manual import, ≥2 legit connectors, dedup, sources screen, companies/contacts with evidence.
 - T-3xx CRM: applications (posted + spontaneous), kanban/table, events, follow-ups, Overview metrics.
