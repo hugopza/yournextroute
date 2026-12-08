@@ -11,8 +11,11 @@ import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed'
 import { pages } from '@/lib/pages'
 import { useApplyTheme } from '@/lib/theme'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import CompaniesPage from '@/pages/CompaniesPage'
+import JobsPage from '@/pages/JobsPage'
 import ProfilePage from '@/pages/ProfilePage'
 import SettingsPage from '@/pages/SettingsPage'
+import SourcesPage from '@/pages/SourcesPage'
 
 /** What each screen will show once its feature lands. No fake rows. */
 const emptyContent: Record<string, { title: string; description: string }> = {
@@ -20,21 +23,9 @@ const emptyContent: Record<string, { title: string; description: string }> = {
     title: 'Your overview will appear here',
     description: 'New matches, pending follow-ups, replies and sync status will be summarised here once jobs and applications exist.',
   },
-  '/jobs': {
-    title: 'No jobs yet',
-    description: 'Discovered and imported job postings will be listed here with match score, source and status.',
-  },
-  '/companies': {
-    title: 'No companies yet',
-    description: 'Companies you track, their contacts and verification status will appear here.',
-  },
   '/applications': {
     title: 'No applications yet',
     description: 'Your applications will appear here, tracked from Saved through Sent, Replied and Interview to Offer.',
-  },
-  '/sources': {
-    title: 'No sources yet',
-    description: 'Job sources, their sync status and any that need your approval will appear here.',
   },
 }
 
@@ -58,6 +49,10 @@ export default function App() {
         <TopBar sidebarCollapsed={collapsed} onToggleSidebar={toggleSidebar} onOpenPalette={openPalette} />
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6">
           <Routes>
+            <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/companies" element={<CompaniesPage />} />
+            <Route path="/startups" element={<CompaniesPage startups />} />
+            <Route path="/sources" element={<SourcesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             {pages.filter(({ path }) => path in emptyContent).map(({ path, title, icon, description }) => (
