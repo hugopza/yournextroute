@@ -8,7 +8,7 @@ const states = {
   unavailable: { label: 'API unavailable', color: 'bg-status-unavailable' },
 } as const
 
-export function ApiStatus() {
+export function ApiStatus({ compact = false }: { compact?: boolean }) {
   const [status, setStatus] = useState<keyof typeof states>('checking')
 
   useEffect(() => {
@@ -29,9 +29,9 @@ export function ApiStatus() {
   const { label, color } = states[status]
 
   return (
-    <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+    <p role="status" title={label} className="flex items-center gap-2 text-meta text-muted-foreground">
       <span className={cn('size-2 shrink-0 rounded-full', color)} aria-hidden="true" />
-      {label}
+      <span className={cn(compact && 'sr-only')}>{label}</span>
     </p>
   )
 }

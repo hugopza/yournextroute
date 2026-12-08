@@ -1,72 +1,98 @@
-import {
-  BriefcaseBusiness,
-  Building2,
-  ClipboardList,
-  Compass,
-  LayoutDashboard,
-  Rss,
-  Settings,
-  UserRound,
-} from 'lucide-react'
-import { NavLink, Route, Routes } from 'react-router'
-import { ApiStatus } from '@/components/ApiStatus'
-import { ThemeSelect } from '@/components/ThemeSelect'
-import { cn } from '@/lib/utils'
+import { useCallback, useState } from 'react'
+import { Route, Routes } from 'react-router'
+import { CommandPalette } from '@/components/CommandPalette'
+import { EmptyState } from '@/components/EmptyState'
+import { PageHeader } from '@/components/PageHeader'
+import { Sidebar } from '@/components/Sidebar'
+import { TopBar } from '@/components/TopBar'
+import { Toaster } from '@/components/ui/sonner'
+import { useShortcuts } from '@/hooks/useShortcuts'
+import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed'
+import { pages } from '@/lib/pages'
+import { useApplyTheme } from '@/lib/theme'
+import { PlaceholderPage } from '@/pages/PlaceholderPage'
 
-const pages = [
-  { path: '/', title: 'Overview', icon: LayoutDashboard },
-  { path: '/jobs', title: 'Jobs', icon: BriefcaseBusiness },
-  { path: '/companies', title: 'Companies', icon: Building2 },
-  { path: '/applications', title: 'Applications', icon: ClipboardList },
-  { path: '/sources', title: 'Sources', icon: Rss },
-  { path: '/profile', title: 'My Profile', icon: UserRound },
-  { path: '/settings', title: 'Settings', icon: Settings },
-]
-
-function PageHeading({ title }: { title: string }) {
-  return <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+/** What each screen will show once its feature lands. No fake rows. */
+const emptyContent: Record<string, { title: string; description: string }> = {
+  '/': {
+    title: 'Your overview will appear here',
+    description: 'New matches, pending follow-ups, replies and sync status will be summarised here once jobs and applications exist.',
+  },
+  '/jobs': {
+    title: 'No jobs yet',
+    description: 'Discovered and imported job postings will be listed here with match score, source and status.',
+  },
+  '/companies': {
+    title: 'No companies yet',
+    description: 'Companies you track, their contacts and verification status will appear here.',
+  },
+  '/applications': {
+    title: 'No applications yet',
+    description: 'Your applications will appear here, tracked from Saved through Sent, Replied and Interview to Offer.',
+  },
+  '/sources': {
+    title: 'No sources yet',
+    description: 'Job sources, their sync status and any that need your approval will appear here.',
+  },
+  '/profile': {
+    title: 'Your profile is empty',
+    description: 'CV facts and job preferences you confirm will appear here. Nothing is added without your approval.',
+  },
+  '/settings': {
+    title: 'Settings are coming',
+    description: 'Integrations, AI provider, data export and appearance preferences will live here.',
+  },
 }
 
 export default function App() {
-  return (
-    <div className="flex min-h-dvh">
-      <aside className="flex w-36 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-2 text-sidebar-foreground sm:w-56 sm:px-3">
-        <div className="flex min-h-16 items-center gap-2 px-2 font-semibold tracking-tight">
-          <Compass className="hidden size-5 shrink-0 sm:block" aria-hidden="true" />
-          <span>yourNextRoute</span>
-        </div>
-        <nav aria-label="Main navigation" className="space-y-1">
-          {pages.map(({ path, title, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              end
-              className={({ isActive }) => cn(
-                'flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-accent',
-                isActive && 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent',
-              )}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {title}
-            </NavLink>
-          ))}
-        </nav>
-        <footer className="mt-auto space-y-3 px-2 py-4">
-          <ThemeSelect />
-          <div className="border-t border-sidebar-border pt-3">
-            <ApiStatus />
-          </div>
-        </footer>
-      </aside>
+  useApplyTheme()
+  const [collapsed, toggleSidebar] = useSidebarCollapsed()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const openPalette = useCallback(() => setPaletteOpen(true), [])
+  useShortcuts(toggleSidebar)
 
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-8">
-        <Routes>
-          {pages.map(({ path, title }) => (
-            <Route key={path} path={path} element={<PageHeading title={title} />} />
-          ))}
-          <Route path="*" element={<PageHeading title="Page not found" />} />
-        </Routes>
-      </main>
+  return (
+    <div className="flex h-dvh">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+      >
+        Skip to content
+      </a>
+      <Sidebar collapsed={collapsed} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar sidebarCollapsed={collapsed} onToggleSidebar={toggleSidebar} onOpenPalette={openPalette} />
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6">
+          <Routes>
+            {pages.map(({ path, title, icon, description }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <PlaceholderPage
+                    title={title}
+                    description={description}
+                    icon={icon}
+                    emptyTitle={emptyContent[path].title}
+                    emptyDescription={emptyContent[path].description}
+                  />
+                }
+              />
+            ))}
+            <Route
+              path="*"
+              element={
+                <>
+                  <PageHeader title="Page not found" />
+                  <EmptyState title="This page does not exist" description="Use the sidebar or press Ctrl K to go somewhere else." />
+                </>
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <Toaster />
     </div>
   )
 }
