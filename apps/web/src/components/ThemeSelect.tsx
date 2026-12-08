@@ -4,9 +4,12 @@ import { useTheme } from '@/lib/theme'
 
 const darkQuery = '(prefers-color-scheme: dark)'
 
+const hasMatchMedia = () => typeof window.matchMedia === 'function'
+
 function useSystemDark() {
-  const [dark, setDark] = useState(() => window.matchMedia(darkQuery).matches)
+  const [dark, setDark] = useState(() => hasMatchMedia() && window.matchMedia(darkQuery).matches)
   useEffect(() => {
+    if (!hasMatchMedia()) return
     const media = window.matchMedia(darkQuery)
     const onChange = () => setDark(media.matches)
     media.addEventListener('change', onChange)
