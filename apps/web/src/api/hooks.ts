@@ -18,6 +18,15 @@ export const keys = {
   contacts: (companyId: string) => ['contacts', companyId] as const,
   sources: ['sources'] as const,
   runs: (id: string) => ['sources', 'runs', id] as const,
+  resumes: ['resumes'] as const,
+  resume: (id: string) => ['resumes', 'detail', id] as const,
+  resumeVersion: (id: string) => ['resumes', 'version', id] as const,
+  resumeDiff: (id: string, against: string) => ['resumes', 'diff', id, against] as const,
+  exports: (id: string) => ['resumes', 'exports', id] as const,
+  tailorings: ['tailorings'] as const,
+  tailoring: (id: string) => ['tailorings', 'detail', id] as const,
+  messages: ['messages'] as const,
+  aiStatus: ['ai', 'status'] as const,
 }
 
 export const useAuthStatus = () =>
@@ -468,3 +477,248 @@ export const useOverview = (period: OverviewPeriod) =>
     queryKey: [...keys.overview, period],
     queryFn: async () => unwrap(await api.GET('/api/v1/overview', { params: { query: { period } } })),
   })
+
+// ---- CV, tailoring and messages ----
+
+export type ResumeVersion = Schemas['ResumeVersionOut']
+export type ImportDraft = Schemas['ImportDraft']
+export type MessageChannel = Schemas['MessageOut']['channel']
+
+export const useAiStatus = () =>
+  useQuery({ queryKey: keys.aiStatus, queryFn: async () => unwrap(await api.GET('/api/v1/ai/status')), staleTime: 60_000 })
+
+export const useResumes = () =>
+  useQuery({ queryKey: keys.resumes, queryFn: async () => unwrap(await api.GET('/api/v1/resumes')) })
+
+export const useResume = (id: string | null) =>
+  useQuery({
+    queryKey: keys.resume(id ?? ''),
+    enabled: id !== null,
+    queryFn: async () => unwrap(await api.GET('/api/v1/resumes/{resume_id}', { params: { path: { resume_id: id! } } })),
+  })
+
+export const useResumeVersion = (id: string | null) =>
+  useQuery({
+    queryKey: keys.resumeVersion(id ?? ''),
+    enabled: id !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/resume-versions/{version_id}', { params: { path: { version_id: id! } } })),
+  })
+
+export const useVersionDiff = (id: string | null, against: string | null) =>
+  useQuery({
+    queryKey: keys.resumeDiff(id ?? '', against ?? ''),
+    enabled: id !== null && against !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/resume-versions/{version_id}/diff', {
+          params: { path: { version_id: id! }, query: { against: against! } },
+        }),
+      ),
+  })
+
+/** Uploads the CV as multipart; the API returns a parsed draft and saves nothing else. */
+export function useImportResume() {
+  return useMutation({
+    mutationFn: async (file: File) =>
+      unwrap(
+        await api.POST('/api/v1/resumes/import', {
+          body: { file: file as unknown as string },
+          bodySerializer: () => {
+            const form = new FormData()
+            form.append('file', file)
+            return form
+          },
+        }),
+      ),
+  })
+}
+
+export function useConfirmImport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['ImportConfirm']) =>
+      unwrap(await api.POST('/api/v1/resumes/import/confirm', { body })),
+    onSuccess: (result) => {
+      void qc.invalidateQueries({ queryKey: keys.resumes })
+      if (result.profile_version_id) {
+        void qc.invalidateQueries({ queryKey: keys.profile })
+        void qc.invalidateQueries({ queryKey: keys.versions })
+      }
+    },
+  })
+}
+
+export function useEditVersion(versionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['VersionEdit']) =>
+      unwrap(
+        await api.POST('/api/v1/resume-versions/{version_id}/edit', { params: { path: { version_id: versionId } }, body }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.resumes }),
+  })
+}
+
+export function useRestoreVersion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (versionId: string) =>
+      unwrap(await api.POST('/api/v1/resume-versions/{version_id}/restore', { params: { path: { version_id: versionId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.resumes }),
+  })
+}
+
+export function useCreateExport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { versionId: string; format: 'pdf' | 'docx' }) =>
+      unwrap(
+        await api.POST('/api/v1/resume-versions/{version_id}/exports', {
+          params: { path: { version_id: input.versionId } },
+          body: { format: input.format },
+        }),
+      ),
+    onSuccess: (out) => qc.invalidateQueries({ queryKey: keys.exports(out.resume_version_id) }),
+  })
+}
+
+export const useExports = (versionId: string | null) =>
+  useQuery({
+    queryKey: keys.exports(versionId ?? ''),
+    enabled: versionId !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/resume-versions/{version_id}/exports', { params: { path: { version_id: versionId! } } })),
+  })
+
+export const useTailorings = (baseVersionId: string | null) =>
+  useQuery({
+    queryKey: [...keys.tailorings, 'list', baseVersionId],
+    enabled: baseVersionId !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/tailorings', { params: { query: { base_version_id: baseVersionId! } } })),
+  })
+
+export const useTailoring = (id: string | null) =>
+  useQuery({
+    queryKey: keys.tailoring(id ?? ''),
+    enabled: id !== null,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/tailorings/{tailoring_id}', { params: { path: { tailoring_id: id! } } })),
+  })
+
+export function useCreateTailoring() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['TailoringCreate']) => unwrap(await api.POST('/api/v1/tailorings', { body })),
+    onSuccess: (t) => qc.setQueryData(keys.tailoring(t.id), t),
+  })
+}
+
+export function useAddPatch(tailoringId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['UserPatchCreate']) =>
+      unwrap(await api.POST('/api/v1/tailorings/{tailoring_id}/patches', { params: { path: { tailoring_id: tailoringId } }, body })),
+    onSuccess: (t) => qc.setQueryData(keys.tailoring(t.id), t),
+  })
+}
+
+export function useDecidePatch(tailoringId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { patchId: string; decision: Schemas['PatchDecision']['decision'] }) =>
+      unwrap(
+        await api.POST('/api/v1/tailorings/{tailoring_id}/patches/{patch_id}/decision', {
+          params: { path: { tailoring_id: tailoringId, patch_id: input.patchId } },
+          body: { decision: input.decision },
+        }),
+      ),
+    onSuccess: (t) => qc.setQueryData(keys.tailoring(t.id), t),
+  })
+}
+
+export function useMaterialise(tailoringId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(await api.POST('/api/v1/tailorings/{tailoring_id}/materialise', { params: { path: { tailoring_id: tailoringId } } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.tailorings })
+      void qc.invalidateQueries({ queryKey: keys.resumes })
+    },
+  })
+}
+
+export function useDiscardTailoring(tailoringId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(await api.POST('/api/v1/tailorings/{tailoring_id}/discard', { params: { path: { tailoring_id: tailoringId } } })),
+    onSuccess: (t) => qc.setQueryData(keys.tailoring(t.id), t),
+  })
+}
+
+export type MessageFilters = { application_id?: string; company_id?: string; status?: 'draft' | 'used'; channel?: MessageChannel }
+
+export const useMessages = (filters: MessageFilters, enabled = true) =>
+  useQuery({
+    queryKey: [...keys.messages, 'list', filters],
+    enabled,
+    queryFn: async () => unwrap(await api.GET('/api/v1/messages', { params: { query: { ...filters, limit: 100 } } })),
+  })
+
+export const useMessage = (id: string | null) =>
+  useQuery({
+    queryKey: [...keys.messages, 'detail', id],
+    enabled: id !== null,
+    queryFn: async () => unwrap(await api.GET('/api/v1/messages/{message_id}', { params: { path: { message_id: id! } } })),
+  })
+
+const refreshMessages = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: keys.messages })
+
+export function useGenerateMessage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['MessageGenerate']) => unwrap(await api.POST('/api/v1/messages/generate', { body })),
+    onSuccess: () => refreshMessages(qc),
+  })
+}
+
+export function useCreateMessage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Schemas['MessageCreate']) => unwrap(await api.POST('/api/v1/messages', { body })),
+    onSuccess: () => refreshMessages(qc),
+  })
+}
+
+export function useUpdateMessage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { id: string; body: Schemas['MessageUpdate'] }) =>
+      unwrap(await api.PATCH('/api/v1/messages/{message_id}', { params: { path: { message_id: input.id } }, body: input.body })),
+    onSuccess: () => refreshMessages(qc),
+  })
+}
+
+export function useDeleteMessage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE('/api/v1/messages/{message_id}', { params: { path: { message_id: id } } })),
+    onSuccess: () => refreshMessages(qc),
+  })
+}
+
+export function useMarkMessageUsed() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST('/api/v1/messages/{message_id}/mark-used', { params: { path: { message_id: id } } })),
+    onSuccess: () => {
+      void refreshMessages(qc)
+      void qc.invalidateQueries({ queryKey: keys.resumes })
+    },
+  })
+}
