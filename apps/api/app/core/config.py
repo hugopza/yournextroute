@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     login_max_failures: int = 5
     login_failure_window_seconds: int = 15 * 60
 
+    # Scheduler (ARCHITECTURE §6): off by default; one leader per database.
+    scheduler_enabled: bool = False
+    scheduler_tick_seconds: int = 60
+    # Default polling interval for new source subscriptions.
+    default_sync_interval_hours: int = 6
+    # Background workers for "sync all my sources".
+    sync_workers: int = 2
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
