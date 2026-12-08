@@ -1,0 +1,55 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.eu.greenhouse.io/flipdish/jobs/5011114101",
+      "location": {
+        "name": "Ireland - Dublin Hub (Hybrid) "
+      },
+      "id": 5011114101,
+      "updated_at": "2026-12-08T05:15:52-05:00",
+      "title": "AI Performance Marketing & Automation Manager",
+      "company_name": "Flipdish",
+      "first_published": "2026-10-20T08:53:27-04:00",
+      "departments": [
+        {
+          "id": 4000647101,
+          "name": "Marketing",
+          "child_ids": [
+            4000982101,
+            4000983101,
+            4000984101
+          ],
+          "parent_id": null
+        }
+      ]
+    },
+    {
+      "absolute_url": "https://job-boards.eu.greenhouse.io/flipdish/jobs/4988159101",
+      "location": {
+        "name": "Pakistan - Karachi Hub (Onsite)"
+      },
+      "id": 4988159101,
+      "updated_at": "2026-11-27T10:50:40-05:00",
+      "title": "Commercial Systems Engineer ",
+      "company_name": "Flipdish",
+      "first_published": "2026-09-28T04:13:19-04:00",
+      "departments": [
+        {
+          "id": 4000599101,
+          "name": "Commercial",
+          "child_ids": [
+            4000997101,
+            4027673101,
+            4027677101,
+            4027674101,
+            4027675101
+          ],
+          "parent_id": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "total": 2
+  }
+}
