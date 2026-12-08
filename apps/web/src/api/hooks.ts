@@ -116,7 +116,8 @@ export type JobFilters = {
   state?: 'new' | 'saved' | 'dismissed'
   include_dismissed?: boolean
   source_id?: string
-  sort?: 'newest' | 'oldest' | 'posted' | 'last_seen' | 'title' | 'company'
+  sort?: 'newest' | 'oldest' | 'posted' | 'last_seen' | 'title' | 'company' | 'match'
+  fit?: 'all' | 'recommended' | 'low'
 }
 
 export const PAGE_SIZE = 50

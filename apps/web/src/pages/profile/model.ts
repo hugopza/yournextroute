@@ -3,10 +3,10 @@ import type { Schemas } from '@/api/client'
 export type Facts = Schemas['ProfileFacts']
 export type Preferences = Schemas['ProfilePreferences']
 export type Experience = Schemas['ExperienceItem']
-export type Education = Schemas['EducationItem']
-export type Project = Schemas['ProjectItem']
-export type Language = Schemas['LanguageItem']
-export type Skill = Schemas['SkillItem']
+export type Education = Schemas['app__modules__profile__schemas__EducationItem']
+export type Project = Schemas['app__modules__profile__schemas__ProjectItem']
+export type Language = Schemas['app__modules__profile__schemas__LanguageItem']
+export type Skill = Schemas['app__modules__profile__schemas__SkillItem']
 
 export type ProfileForm = { facts: Required<Facts>; preferences: Required<Preferences> }
 

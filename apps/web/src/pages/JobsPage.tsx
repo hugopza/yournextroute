@@ -14,6 +14,7 @@ import { useUrlState } from '@/hooks/useUrlState'
 import { formatDate } from '@/lib/format'
 import { JobDrawer } from '@/pages/jobs/JobDrawer'
 import { SeniorityHint, StateBadge } from '@/pages/jobs/badges'
+import { MatchPill } from '@/pages/jobs/match'
 
 type Job = Schemas['JobSummary']
 
@@ -23,7 +24,11 @@ const statusTone: Record<Job['status'], Tone> = { open: 'positive', closed_evide
 
 const seniorityOptions: Schemas['SeniorityLevel'][] = ['intern', 'graduate', 'junior', 'entry', 'senior', 'staff', 'principal', 'lead']
 
+type Fit = NonNullable<JobFilters['fit']>
+const fitOptions: [Fit, string][] = [['recommended', 'Recommended'], ['all', 'All'], ['low', 'Low match']]
+
 const columns: ColumnDef<Job>[] = [
+  { id: 'match', header: 'Match', cell: ({ row }) => <MatchPill match={row.original.match} /> },
   {
     accessorKey: 'title',
     header: 'Title',
@@ -60,6 +65,9 @@ export default function JobsPage() {
   const sources = useSources()
 
   const state = url.get('state')
+  // "Recommended for you" is the default view; the URL only stores other choices.
+  const fit: Fit = url.get('fit') === 'all' || url.get('fit') === 'low' ? (url.get('fit') as Fit) : 'recommended'
+  const sortParam = url.get('sort')
   const filters: JobFilters = useMemo(
     () => ({
       q: url.get('q') || undefined,
@@ -71,7 +79,8 @@ export default function JobsPage() {
       include_dismissed: state === 'dismissed' || state === 'all' ? true : undefined,
       source_id: url.get('source_id') || undefined,
       company_id: url.get('company_id') || undefined,
-      sort: (url.get('sort') || undefined) as JobFilters['sort'],
+      fit,
+      sort: (sortParam || (fit === 'recommended' ? 'match' : undefined)) as JobFilters['sort'],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [url.params],
@@ -79,7 +88,8 @@ export default function JobsPage() {
   const jobs = useJobs(filters)
   const company = useCompany(filters.company_id ?? null)
   const items = useMemo(() => jobs.data?.pages.flatMap((page) => page.items) ?? [], [jobs.data])
-  const filtered = Object.entries(filters).some(([, value]) => value !== undefined)
+  const filtered = Object.entries(filters).some(([key, value]) => key !== 'fit' && key !== 'sort' && value !== undefined) || sortParam !== ''
+  const profileEmpty = items.length > 0 && items.every((job) => job.match?.profile_empty)
   const openId = url.get('job') || null
 
   const select = (key: string, label: string, options: [string, string][]) => (
@@ -93,6 +103,27 @@ export default function JobsPage() {
     <>
       <PageHeader title="Jobs" description="Discovered and saved job postings." />
 
+      <div role="group" aria-label="Job fit" className="mb-3 inline-flex rounded-md border border-border p-0.5">
+        {fitOptions.map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={fit === value}
+            onClick={() => url.set({ fit: value === 'recommended' ? null : value })}
+            className={`h-7 rounded px-3 text-sm font-medium ${fit === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+
+      {profileEmpty && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          Your profile is empty, so jobs are not filtered yet.{' '}
+          <Link to="/profile" className="text-primary hover:underline">Add skills and preferences in My Profile</Link> to get matches.
+        </p>
+      )}
+
       <form role="search" aria-label="Job filters" className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(event) => event.preventDefault()}>
         <SearchInput label="Search jobs" value={url.get('q')} onCommit={(value) => url.set({ q: value || null })} className="w-56" />
         <SearchInput label="Location" value={url.get('location')} onCommit={(value) => url.set({ location: value || null })} className="w-36" />
@@ -103,10 +134,11 @@ export default function JobsPage() {
         {select('source_id', 'Any source', (sources.data?.items ?? []).map((source) => [source.id, source.name]))}
         <SelectInput
           aria-label="Sort"
-          value={url.get('sort') || 'newest'}
-          onChange={(event) => url.set({ sort: event.target.value === 'newest' ? null : event.target.value })}
+          value={filters.sort ?? 'newest'}
+          onChange={(event) => url.set({ sort: event.target.value })}
           className="w-auto"
         >
+          <option value="match">Sort: best match</option>
           <option value="newest">Sort: newest</option>
           <option value="oldest">Sort: oldest</option>
           <option value="posted">Sort: posted date</option>
@@ -141,6 +173,13 @@ export default function JobsPage() {
         empty={
           filtered ? (
             <EmptyState icon={BriefcaseBusiness} title="No jobs match these filters" description="Try removing a filter or searching for something broader." />
+          ) : fit !== 'all' ? (
+            <EmptyState
+              icon={BriefcaseBusiness}
+              title={fit === 'recommended' ? 'No recommended jobs right now' : 'No low-match jobs'}
+              description="Nothing is hidden for good: every job stays available under All."
+              actions={<Button variant="secondary" onClick={() => url.set({ fit: 'all' })}>Show all jobs</Button>}
+            />
           ) : (
             <EmptyState
               icon={BriefcaseBusiness}

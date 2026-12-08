@@ -156,7 +156,7 @@ test('jobs list renders rows and a filter change re-queries the API', async () =
 
 test('jobs empty state explains how to add sources', async () => {
   mockApi(routes({ 'GET /api/v1/jobs': { items: [], next_cursor: null } }))
-  renderRoot('/jobs')
+  renderRoot('/jobs?fit=all')
   expect(await screen.findByText('No jobs yet')).toBeVisible()
   expect(screen.getByRole('link', { name: 'Go to Sources' })).toHaveAttribute('href', '/sources')
 })
