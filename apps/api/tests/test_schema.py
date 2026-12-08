@@ -37,7 +37,16 @@ def test_every_table_with_user_id_has_rls_and_owner_policy(
             )
         ).all()
     tables = {r[0] for r in rows}
-    assert {"session", "user_settings", "user_profile", "profile_version"} <= tables
+    assert {
+        "session",
+        "user_settings",
+        "user_profile",
+        "profile_version",
+        "source_subscription",
+        "user_job",
+        "user_company",
+        "contact",
+    } <= tables
     for name, rls_enabled, policies, policies_scoped in rows:
         assert rls_enabled, f"{name}: row level security is not enabled"
         assert policies, f"{name}: has no RLS policy"
@@ -91,3 +100,44 @@ def test_api_refuses_a_role_that_bypasses_rls(test_db: TestDatabase) -> None:
                 db.execute(text("select 1"))
     finally:
         database.dispose()
+
+
+def test_catalog_tables_with_owner_have_visibility_policy(owner_engine: Engine) -> None:
+    """Every table with ``owner_user_id`` (shared catalog with private rows)
+    has RLS and a policy limiting rows to shared or the current user's."""
+    with owner_engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                """
+                select c.relname, c.relrowsecurity,
+                       coalesce(bool_and(
+                           pg_get_expr(p.polqual, p.polrelid) like '%owner_user_id IS NULL%'
+                           and pg_get_expr(p.polqual, p.polrelid)
+                               like '%app_current_user_id()%'
+                           and pg_get_expr(p.polwithcheck, p.polrelid)
+                               like '%app_current_user_id()%'
+                       ), false)
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+                join pg_attribute a on a.attrelid = c.oid and a.attname = 'owner_user_id'
+                     and not a.attisdropped
+                left join pg_policy p on p.polrelid = c.oid
+                where c.relkind in ('r', 'p')
+                group by c.relname, c.relrowsecurity
+                """
+            )
+        ).all()
+    assert {r[0] for r in rows} == {"company", "job"}
+    for name, rls_enabled, scoped in rows:
+        assert rls_enabled, name
+        assert scoped, name
+
+
+def test_runtime_role_cannot_delete_catalog_rows(owner_engine: Engine) -> None:
+    with owner_engine.connect() as conn:
+        for table in ("company", "source", "job", "job_source", "sync_run"):
+            can_delete = conn.execute(
+                text("select has_table_privilege(:r, :t, 'DELETE')"),
+                {"r": APP_ROLE, "t": table},
+            ).scalar_one()
+            assert can_delete is False, table
