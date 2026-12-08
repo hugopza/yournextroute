@@ -82,3 +82,15 @@ test('DataTable sorts, hides columns and reports row clicks', () => {
   fireEvent.click(screen.getByText('Alpha'))
   expect(onRowClick).toHaveBeenCalledWith(rows[1])
 })
+
+describe('ThemeSelect', () => {
+  it('toggles between light and dark with one click and swaps the label', async () => {
+    const { ThemeSelect } = await import('@/components/ThemeSelect')
+    const { render, screen, fireEvent } = await import('@testing-library/react')
+    const { setTheme } = await import('@/lib/theme')
+    setTheme('light')
+    render(<ThemeSelect />)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy()
+  })
+})

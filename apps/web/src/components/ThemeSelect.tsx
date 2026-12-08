@@ -1,24 +1,36 @@
-import { SunMoon } from 'lucide-react'
-import { isTheme, themes, useTheme } from '@/lib/theme'
+import { useEffect, useState } from 'react'
+import { Moon, Sun } from 'lucide-react'
+import { useTheme } from '@/lib/theme'
 
+const darkQuery = '(prefers-color-scheme: dark)'
+
+function useSystemDark() {
+  const [dark, setDark] = useState(() => window.matchMedia(darkQuery).matches)
+  useEffect(() => {
+    const media = window.matchMedia(darkQuery)
+    const onChange = () => setDark(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return dark
+}
+
+/** Single icon button: shows the current theme and toggles light <-> dark on click. */
 export function ThemeSelect() {
   const [theme, setTheme] = useTheme()
+  const systemDark = useSystemDark()
+  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
+  const label = isDark ? 'Switch to light theme' : 'Switch to dark theme'
 
   return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <SunMoon className="size-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only">Theme</span>
-      <select
-        className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
-        value={theme}
-        onChange={(event) => {
-          if (isTheme(event.target.value)) setTheme(event.target.value)
-        }}
-      >
-        {Object.entries(themes).map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
-    </label>
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label={label}
+      title={label}
+      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {isDark ? <Moon className="size-4" aria-hidden="true" /> : <Sun className="size-4" aria-hidden="true" />}
+    </button>
   )
 }
