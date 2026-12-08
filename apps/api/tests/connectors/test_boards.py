@@ -9,6 +9,7 @@ import pytest
 
 from app.modules.connectors import AshbyConnector, Connector, GreenhouseConnector
 from app.modules.connectors.base import BoardConfig, ConfigError, ErrorCode, FetchResult
+from app.modules.connectors.normalize import description_text
 from app.modules.connectors.safe_fetch import USER_AGENT, SafeFetcher
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -198,7 +199,10 @@ def test_partial_results_sanitize_html_and_leave_missing_fields_unset() -> None:
     assert [error.item_index for error in result.errors] == [0, 1, 3, 4]
     assert all(error.code == ErrorCode.MALFORMED_JOB for error in result.errors)
     (normalized,) = result.jobs
-    assert normalized.description_html == html
+    assert normalized.description_html == (
+        "<p>One &amp; two</p><script>evil()</script><div>Three</div>"
+    )
+    assert normalized.provenance.raw["content"] == html
     assert normalized.description_text == "One & two Three"
     assert normalized.canonical_url == "https://fictional.example/job"
     assert normalized.location_raw == "Dublin or Berlin"
@@ -208,14 +212,18 @@ def test_partial_results_sanitize_html_and_leave_missing_fields_unset() -> None:
     assert normalized.workplace == "unknown"
 
 
-def test_ashby_omits_unlisted_and_false_is_remote_does_not_infer_onsite() -> None:
+@pytest.mark.parametrize("html", [None, "<p>Fallback description</p>"])
+def test_ashby_omits_unlisted_and_false_is_remote_does_not_infer_onsite(
+    html: str | None,
+) -> None:
     job = {
         "id": "fictional",
         "title": "Engineer",
         "jobUrl": "https://fictional.example/job",
         "location": "Dublin",
         "isRemote": False,
-        "descriptionPlain": "  A fictional role.\n Apply here. ",
+        "descriptionPlain": "  A fictional role.\n pay < 50k & bonus <3 <b>literal</b> ",
+        "descriptionHtml": html,
     }
     result = synthetic_response(
         httpx.Response(
@@ -234,7 +242,30 @@ def test_ashby_omits_unlisted_and_false_is_remote_does_not_infer_onsite() -> Non
     assert normalized.workplace == "unknown"
     assert normalized.city == "Dublin"
     assert normalized.country is None
-    assert normalized.description_text == "A fictional role. Apply here."
+    assert normalized.description_html == html
+    assert (
+        normalized.description_text
+        == "A fictional role. pay < 50k & bonus <3 <b>literal</b>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>Before</p><style>body{display:none}<p>After</p>",
+        '<p>Before</p><script>const text = "hidden";<p>After</p>',
+        "<p>Before</p><svg><title>hidden</title><p>After</p>",
+        "<p>Before</p><svg><template>hidden</svg><p>After</p>",
+        "<p>Before</p><svg><style>hidden</svg>After",
+        "<p>Before</p><svg><p>hidden</p><style>hidden</svg>After",
+        "<p>Before</p><svg>hidden</template>After",
+        "<div>Before<svg><title>hidden</title></div>After",
+        "<p>Before</p><script>const html = '<p>hidden</p>';</script><p>After</p>",
+        "<p>Before</p><template><p>hidden</p></template><p>After</p>",
+    ],
+)
+def test_html_description_recovers_visible_text_past_hidden_markup(html: str) -> None:
+    assert description_text(html) == "Before After"
 
 
 def test_empty_board_is_complete() -> None:

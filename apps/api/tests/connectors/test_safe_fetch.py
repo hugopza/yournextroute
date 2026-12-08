@@ -1,4 +1,5 @@
 import asyncio
+import ssl
 from collections.abc import AsyncIterator
 
 import httpx
@@ -138,6 +139,103 @@ def test_valid_redirect_preserves_host_and_drops_cookies() -> None:
     result = asyncio.run(fetcher.get(f"https://{HOST}/jobs", allowed_hosts={HOST}))
     assert result.url == f"https://{HOST}/next"
     assert result.requests == 2
+
+
+def test_get_leaves_injected_transport_open_for_reuse() -> None:
+    class ReusableTransport(httpx.MockTransport):
+        closed = False
+
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            assert not self.closed
+            return await super().handle_async_request(request)
+
+        async def aclose(self) -> None:
+            self.closed = True
+            await super().aclose()
+
+    async def check() -> None:
+        transport = ReusableTransport(lambda _: httpx.Response(200, json={"jobs": []}))
+        async with transport:
+            fetcher = SafeFetcher(resolver=public_dns, transport=transport)
+            for _ in range(2):
+                result = await fetcher.get(f"https://{HOST}/jobs", allowed_hosts={HOST})
+                assert result.status == 200 and result.requests == 1
+                assert not transport.closed
+        assert transport.closed
+
+    asyncio.run(check())
+
+
+def test_tls_verifies_original_hostname_over_pinned_ip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trustme = pytest.importorskip("trustme", reason="TLS test requires trustme")
+    loopback, wrong_host = "127.0.0.1", "wrong.example"
+    ca = trustme.CA()
+    server_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ca.issue_cert(HOST).configure_cert(server_tls)
+    client_tls = ssl.create_default_context()
+    ca.configure_trust(client_tls)
+    received: list[bytes] = []
+
+    async def reply(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            received.append(await reader.readuntil(b"\r\n\r\n"))
+            writer.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                b"Content-Length: 2\r\nConnection: close\r\n\r\n{}"
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def resolve_locally(_: str) -> list[str]:
+        return [loopback]
+
+    async def check() -> None:
+        server = await asyncio.start_server(reply, loopback, 0, ssl=server_tls)
+        async with server:
+            port = int(server.sockets[0].getsockname()[1])
+
+            class LoopbackTransport(httpx.AsyncHTTPTransport):
+                async def handle_async_request(
+                    self, request: httpx.Request
+                ) -> httpx.Response:
+                    assert request.url.host == loopback
+                    request.url = request.url.copy_with(port=port)
+                    return await super().handle_async_request(request)
+
+            async with LoopbackTransport(
+                verify=client_tls,
+                trust_env=False,
+                limits=httpx.Limits(max_keepalive_connections=0),
+            ) as transport:
+                fetcher = SafeFetcher(
+                    resolver=resolve_locally, transport=transport, max_retries=0
+                )
+                allowed_hosts = {HOST, wrong_host}
+                result = await fetcher.get(
+                    f"https://{HOST}/jobs", allowed_hosts=allowed_hosts
+                )
+                assert result.status == 200 and result.body == b"{}"
+                with pytest.raises(SafeFetchError) as error:
+                    await fetcher.get(
+                        f"https://{wrong_host}/jobs", allowed_hosts=allowed_hosts
+                    )
+                assert error.value.code == ErrorCode.NETWORK_ERROR
+                cause = error.value.__cause__
+                assert isinstance(cause, httpx.ConnectError)
+                assert "CERTIFICATE_VERIFY_FAILED" in str(cause)
+                assert "hostname mismatch" in str(cause).lower()
+        assert len(received) == 1
+        assert f"Host: {HOST}\r\n".encode() in received[0]
+
+    # Keep URL validation and IP pinning in play with an ephemeral loopback listener.
+    monkeypatch.setattr(
+        "app.modules.connectors.safe_fetch._public_ip", lambda ip: ip == loopback
+    )
+    asyncio.run(check())
 
 
 def test_pins_public_ipv6() -> None:

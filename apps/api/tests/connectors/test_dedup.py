@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -6,6 +6,7 @@ from app.modules.connectors.base import NormalizedJob, Provenance
 from app.modules.connectors.dedup import (
     canonicalize_url,
     dedup_keys,
+    fingerprint_decision,
     is_similar,
     similarity_score,
 )
@@ -24,6 +25,8 @@ def fictional_job(title: str = "Software Engineer") -> NormalizedJob:
         city="Dublin",
         country="Ireland",
         workplace="hybrid",
+        description_text="Build fictional software with the platform engineering team.",
+        posted_at=datetime(2026, 1, 1, tzinfo=UTC),
         seniority_hint=seniority_hint(title),
         provenance=Provenance(
             endpoint="https://fictional.example/jobs",
@@ -61,6 +64,31 @@ def test_keys_are_layered() -> None:
     assert dedup_keys(other).company_title_location == keys.company_title_location
 
 
+def test_canonicalize_sorts_keys_and_normalizes_host_and_trailing_slash() -> None:
+    assert canonicalize_url("HTTPS://EXAMPLE.invalid/Jobs/123/?z=3&id=1&a=2") == (
+        canonicalize_url("https://example.invalid/Jobs/123?a=2&id=1&z=3")
+    )
+    assert canonicalize_url("https://EXAMPLE.invalid?z=3&a=2") == (
+        "https://example.invalid/?a=2&z=3"
+    )
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ("/Jobs/123/", "/Jobs/124/"),
+        ("/Jobs/123/", "/jobs/123/"),
+        ("/Jobs/123/", "/Jobs/123//"),
+        ("/Jobs?id=1&id=2", "/Jobs?id=2&id=1"),
+        ("/Jobs%2F123/", "/Jobs/123/"),
+    ],
+)
+def test_canonicalize_keeps_distinct_job_targets(left: str, right: str) -> None:
+    assert canonicalize_url(f"https://example.invalid{left}") != canonicalize_url(
+        f"https://example.invalid{right}"
+    )
+
+
 def test_missing_location_avoids_weak_key() -> None:
     job = fictional_job().model_copy(
         update={"city": None, "country": None, "location_raw": None}
@@ -79,11 +107,64 @@ def test_similarity_is_conservative_and_threshold_is_configurable() -> None:
     assert not is_similar(job, job.model_copy(update={"workplace": "onsite"}))
 
 
+def test_distinct_same_board_ids_veto_all_fingerprint_and_title_matches() -> None:
+    job = fictional_job()
+    other = job.model_copy(update={"external_id": "124"})
+    assert similarity_score(job, other) == similarity_score(other, job) == 0.0
+    assert not is_similar(job, other)
+    assert fingerprint_decision(job, other) == "no_match"
+
+
+@pytest.mark.parametrize("source", [{"source_type": "ashby"}, {"board_token": "other"}])
+def test_fingerprint_merges_with_description_and_nearby_posting_dates(
+    source: dict[str, str],
+) -> None:
+    job = fictional_job()
+    assert job.posted_at is not None
+    other = job.model_copy(
+        update={
+            **source,
+            "external_id": "124",
+            "posted_at": job.posted_at + timedelta(days=7),
+        }
+    )
+    assert (
+        fingerprint_decision(job, other) == fingerprint_decision(other, job) == "merge"
+    )
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"description_text": None},
+        {
+            "description_text": "Build fictional software with the hardware operations team."
+        },
+        {"posted_at": None},
+        {"posted_at": datetime(2026, 1, 1)},
+        {"posted_at": datetime(2026, 1, 8, 0, 0, 1, tzinfo=UTC)},
+        {"title": "Software Enginer"},
+    ],
+)
+def test_fingerprint_without_merge_evidence_is_a_possible_duplicate(
+    update: dict[str, object],
+) -> None:
+    job = fictional_job()
+    other = job.model_copy(
+        update={"source_type": "ashby", "external_id": "124", **update}
+    )
+    assert is_similar(job, other)
+    assert fingerprint_decision(job, other) == "possible_duplicate"
+
+
 @pytest.mark.parametrize(
     ("title", "level", "evidence"),
     [
         ("Software Engineer Intern", "intern", "Intern"),
         ("Graduate Engineer", "graduate", "Graduate"),
+        ("Graduate Software Engineer", "graduate", "Graduate"),
+        ("Graduate Programme", "graduate", "Graduate"),
+        ("Software Engineer (New Grad)", "graduate", "New Grad"),
         ("Junior Engineer", "junior", "Junior"),
         ("Entry-Level Engineer", "entry", "Entry-Level"),
         ("Senior Engineer", "senior", "Senior"),
@@ -105,6 +186,11 @@ def test_title_hint_carries_verbatim_evidence(
     "title",
     [
         "International Recruiter",
+        "Graduate Recruiter",
+        "Graduate Talent Partner",
+        "Graduate Technical Recruiter",
+        "Recruitment Manager, Graduate Programmes",
+        "Director of Graduate Admissions",
         "Staffing Coordinator",
         "Lead Generation Specialist",
         "Senior or Junior Engineer",

@@ -61,7 +61,8 @@ class NormalizedJob(BaseModel):
     workplace: Workplace = "unknown"
     employment_type: str | None = None
     department: str | None = None
-    description_html: str | None = None  # Untrusted. Never render this as HTML.
+    # Raw UNTRUSTED HTML. Sanitize before any HTML rendering.
+    description_html: str | None = None
     description_text: str | None = None  # Render as text only.
     posted_at: datetime | None = None
     updated_at: datetime | None = None
