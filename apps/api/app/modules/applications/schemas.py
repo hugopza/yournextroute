@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 ApplicationStatus = Literal[
     "saved",
@@ -52,11 +52,22 @@ IdempotencyKey = Annotated[
         ),
     ),
 ]
-Title = Annotated[str, Field(min_length=1, max_length=500)]
-CvLabel = Annotated[str, Field(min_length=1, max_length=300)]
-Notes = Annotated[str, Field(max_length=10_000)]
-MessageText = Annotated[str, Field(max_length=20_000)]
-Role = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+def _no_nul(value: str) -> str:
+    """PostgreSQL text cannot hold NUL; reject it as invalid input (422)."""
+    if "\x00" in value:
+        raise ValueError("NUL characters are not allowed.")
+    return value
+
+
+NoNul = AfterValidator(_no_nul)
+Title = Annotated[str, Field(min_length=1, max_length=500), NoNul]
+CvLabel = Annotated[str, Field(min_length=1, max_length=300), NoNul]
+Notes = Annotated[str, Field(max_length=10_000), NoNul]
+MessageText = Annotated[str, Field(max_length=20_000), NoNul]
+Role = Annotated[str, Field(min_length=1, max_length=100), NoNul]
+ShortText = Annotated[str, Field(max_length=100), NoNul]
 
 
 class CompanyRef(BaseModel):
@@ -210,7 +221,7 @@ class StatusChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: ApplicationStatus
-    occurred_at: datetime | None = None
+    occurred_at: AwareDatetime | None = None
     note: Notes | None = None
     idempotency_key: IdempotencyKey | None = None
 
@@ -219,13 +230,13 @@ class EventCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: ManualEventType
-    occurred_at: datetime | None = None
+    occurred_at: AwareDatetime | None = None
     channel: Channel | None = None
     text: MessageText | None = None
-    scheduled_at: datetime | None = Field(
+    scheduled_at: AwareDatetime | None = Field(
         default=None, description="Required for interview_scheduled."
     )
-    interview_kind: Annotated[str, Field(max_length=100)] | None = None
+    interview_kind: ShortText | None = None
     idempotency_key: IdempotencyKey | None = None
 
 
@@ -242,7 +253,7 @@ class LogSent(BaseModel):
     channel: Channel
     contact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     cv_label: CvLabel | None = None
-    sent_at: datetime | None = Field(default=None, description="Defaults to now.")
+    sent_at: AwareDatetime | None = Field(default=None, description="Defaults to now.")
     message: MessageText | None = None
     idempotency_key: IdempotencyKey | None = None
 
@@ -269,5 +280,5 @@ class FollowUpPage(BaseModel):
 class FollowUpSnooze(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    until: datetime | None = None
+    until: AwareDatetime | None = None
     days: Annotated[int, Field(ge=1, le=90)] | None = None
