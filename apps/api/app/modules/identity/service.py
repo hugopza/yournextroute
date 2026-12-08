@@ -16,7 +16,7 @@ from app.core.security.tokens import hash_token, new_session_token
 from app.db.session import set_context
 from app.modules.identity import repo
 from app.modules.identity.models import AuthSession, User, UserSettings
-from app.modules.identity.schemas import SettingsUpdate, SetupRequest
+from app.modules.identity.schemas import NewAccount, SettingsUpdate
 from app.modules.profile import service as profile_service
 from app.modules.profile.repo import ProfileRepo
 
@@ -32,6 +32,10 @@ class EmailTakenError(Exception):
     pass
 
 
+class InvalidPasswordError(Exception):
+    """The current password given for a password change is wrong."""
+
+
 @dataclass(frozen=True)
 class IssuedSession:
     token: str
@@ -43,7 +47,7 @@ def setup_required(db: Session) -> bool:
     return not repo.users_exist(db)
 
 
-def _create_user(db: Session, request: SetupRequest, *, role: str) -> User:
+def _create_user(db: Session, request: NewAccount, *, role: str) -> User:
     if repo.lookup_credentials(db, request.email) is not None:
         raise EmailTakenError
     user_id = uuid7()
@@ -68,18 +72,45 @@ def _create_user(db: Session, request: SetupRequest, *, role: str) -> User:
     return user
 
 
-def setup_owner(
-    db: Session, request: SetupRequest, *, ttl: timedelta, user_agent: str | None
-) -> IssuedSession:
+def create_owner(db: Session, request: NewAccount) -> User:
+    """Create the single owner account; only on an empty installation."""
     repo.lock_user_creation(db)
     if repo.users_exist(db):
         raise SetupNotAllowedError
-    user = _create_user(db, request, role="owner")
+    return _create_user(db, request, role="owner")
+
+
+def setup_owner(
+    db: Session, request: NewAccount, *, ttl: timedelta, user_agent: str | None
+) -> IssuedSession:
+    user = create_owner(db, request)
+    return issue_session(db, user, ttl=ttl, user_agent=user_agent)
+
+
+def change_password(
+    db: Session,
+    user: User,
+    *,
+    current_password: str,
+    new_password: str,
+    ttl: timedelta,
+    user_agent: str | None,
+) -> IssuedSession:
+    """Verify the current password, store the new one and revoke every session
+    of the user (including the current one, which is replaced by a new one)."""
+    credentials = repo.lookup_credentials(db, user.email)
+    if credentials is None or not verify_password(
+        credentials.password_hash, current_password
+    ):
+        raise InvalidPasswordError
+    set_context(db, user_id=user.id)
+    repo.set_password_hash(db, hash_password(new_password))
+    repo.delete_user_sessions(db, user.id)
     return issue_session(db, user, ttl=ttl, user_agent=user_agent)
 
 
 def register_member(
-    db: Session, request: SetupRequest, *, ttl: timedelta, user_agent: str | None
+    db: Session, request: NewAccount, *, ttl: timedelta, user_agent: str | None
 ) -> IssuedSession:
     repo.lock_user_creation(db)
     if not repo.users_exist(db):

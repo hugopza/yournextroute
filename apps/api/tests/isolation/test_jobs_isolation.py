@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from app.db.session import Database
 from tests.api_helpers import subscribe, sync, use_fake_boards
 from tests.boards import FakeBoards, gh_job
-from tests.helpers import register, setup_owner
+from tests.helpers import browser, register, setup_owner
 
 PRIVATE_TABLES = ("source_subscription", "user_job", "user_company", "contact")
 
@@ -39,7 +39,7 @@ def world(app: FastAPI, owner_engine: Engine) -> Iterator[World]:
     boards = FakeBoards()
     boards.set_greenhouse("examplecorp", [gh_job(1, "Backend Engineer")])
     use_fake_boards(app, boards)
-    a, b = TestClient(app), TestClient(app)
+    a, b = browser(app), browser(app)
     a_user, b_user = setup_owner(a), register(b)
 
     source = subscribe(a, "greenhouse", "examplecorp")

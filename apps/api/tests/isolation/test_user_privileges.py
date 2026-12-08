@@ -8,20 +8,19 @@ import uuid
 
 import pytest
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError
 
 from app.core.security.passwords import hash_password, verify_password
 from app.db.session import Database
-from tests.helpers import register, setup_owner
+from tests.helpers import browser, register, setup_owner
 
 
 @pytest.fixture
 def two_users(app: FastAPI) -> tuple[uuid.UUID, uuid.UUID]:
-    a = uuid.UUID(str(setup_owner(TestClient(app))["id"]))
-    b = uuid.UUID(str(register(TestClient(app))["id"]))
+    a = uuid.UUID(str(setup_owner(browser(app))["id"]))
+    b = uuid.UUID(str(register(browser(app))["id"]))
     return a, b
 
 
@@ -33,7 +32,7 @@ def _denied(database: Database, sql: str, user_id: uuid.UUID | None = None) -> N
 
 
 def test_user_rows_hidden_without_context_and_scoped_with_context(
-    two_users: tuple[uuid.UUID, uuid.UUID], database: Database
+    two_users: tuple[uuid.UUID, uuid.UUID], database: Database, owner_engine: Engine
 ) -> None:
     a, b = two_users
     with database.session() as db:
@@ -41,8 +40,19 @@ def test_user_rows_hidden_without_context_and_scoped_with_context(
     with database.session(user_id=a) as db:
         assert db.execute(text('select id from "user"')).scalars().all() == [a]
         # Deliberately unfiltered update: only the bound user's row changes.
-        changed = db.execute(text("update \"user\" set display_name = 'x'")).rowcount
-        assert changed == 1
+        db.execute(text("update \"user\" set display_name = 'Fictional'"))
+        names = db.execute(text('select display_name from "user"')).scalars().all()
+        assert names == ["Fictional"]
+        db.commit()
+    with owner_engine.connect() as conn:
+        renamed = (
+            conn.execute(
+                text("select id from \"user\" where display_name = 'Fictional'")
+            )
+            .scalars()
+            .all()
+        )
+    assert renamed == [a]
     with database.session(user_id=b) as db:
         assert db.execute(text('select id from "user"')).scalars().all() == [b]
 

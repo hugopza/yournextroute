@@ -44,15 +44,25 @@ class _Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class SetupRequest(_Input):
+class NewAccount(_Input):
     email: Email
     password: NewPassword
     display_name: Annotated[str, Field(min_length=1, max_length=200)] | None = None
     timezone: TimeZoneName = "UTC"
 
 
-class RegisterRequest(SetupRequest):
+class SetupRequest(NewAccount):
+    # One-time token printed to the server console at first start.
+    setup_token: Annotated[SecretStr, Field(min_length=1, max_length=256)]
+
+
+class RegisterRequest(NewAccount):
     pass
+
+
+class PasswordChangeRequest(_Input):
+    current_password: Annotated[SecretStr, Field(max_length=MAX_PASSWORD_LENGTH)]
+    new_password: NewPassword
 
 
 class LoginRequest(_Input):

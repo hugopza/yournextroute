@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from tests.api_helpers import subscribe, sync, use_fake_boards
 from tests.boards import FakeBoards, ashby_job, gh_job
-from tests.helpers import setup_owner
+from tests.helpers import browser, setup_owner
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def titles(client: TestClient, **params: Any) -> list[str]:
 
 
 def test_jobs_require_auth(app: FastAPI) -> None:
-    assert TestClient(app).get("/api/v1/jobs").status_code == 401
+    assert browser(app).get("/api/v1/jobs").status_code == 401
 
 
 def test_list_filters(client: TestClient, seeded: dict[str, Any]) -> None:

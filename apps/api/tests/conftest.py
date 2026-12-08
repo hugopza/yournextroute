@@ -29,7 +29,7 @@ from alembic import command
 from app.core.config import Settings
 from app.db.session import Database
 from app.main import create_app
-from tests.helpers import TestDatabase, make_settings
+from tests.helpers import TestDatabase, browser, make_settings
 
 API_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_TABLES_TRUNCATE = (
@@ -120,7 +120,7 @@ def app(test_db: TestDatabase, owner_engine: Engine) -> Iterator[FastAPI]:
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as c:
+    with browser(app) as c:
         yield c
 
 
