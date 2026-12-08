@@ -97,7 +97,8 @@ class ApplicationRepo:
             Application.user_id == self.user_id, Application.id == application_id
         )
         if lock:
-            stmt = stmt.with_for_update()
+            # Lock, then re-read: never decide on a stale identity-map copy.
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return self.db.scalar(stmt)
 
     def active_for_job(self, job_id: uuid.UUID) -> Application | None:
@@ -238,7 +239,11 @@ class ApplicationRepo:
                 Application.id.desc(),
             ),
             "company": (Company.name.asc(), Application.id.asc()),
-            "status": (Application.status.asc(), Application.last_activity_at.desc()),
+            "status": (
+                Application.status.asc(),
+                Application.last_activity_at.desc(),
+                Application.id.desc(),
+            ),
         }
         order = orders.get(
             filters.sort,
@@ -362,17 +367,20 @@ class ApplicationRepo:
 
     # ----------------------------------------------------------- follow-ups
 
-    def follow_ups(self, application_id: uuid.UUID) -> list[FollowUpTask]:
-        return list(
-            self.db.scalars(
-                select(FollowUpTask)
-                .where(
-                    FollowUpTask.user_id == self.user_id,
-                    FollowUpTask.application_id == application_id,
-                )
-                .order_by(FollowUpTask.created_at.desc(), FollowUpTask.id.desc())
+    def follow_ups(
+        self, application_id: uuid.UUID, *, lock: bool = False
+    ) -> list[FollowUpTask]:
+        stmt = (
+            select(FollowUpTask)
+            .where(
+                FollowUpTask.user_id == self.user_id,
+                FollowUpTask.application_id == application_id,
             )
+            .order_by(FollowUpTask.created_at.desc(), FollowUpTask.id.desc())
         )
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return list(self.db.scalars(stmt))
 
     def get_follow_up(
         self, task_id: uuid.UUID, *, lock: bool = False
@@ -381,7 +389,8 @@ class ApplicationRepo:
             FollowUpTask.user_id == self.user_id, FollowUpTask.id == task_id
         )
         if lock:
-            stmt = stmt.with_for_update()
+            # Lock, then re-read: never decide on a stale identity-map copy.
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return self.db.scalar(stmt)
 
     def add_follow_up(self, task: FollowUpTask) -> FollowUpTask:
