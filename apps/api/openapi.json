@@ -54,7 +54,7 @@
           "auth"
         ],
         "summary": "Setup",
-        "description": "First-run only: create the owner account (and sign in). Rejected with\n409 as soon as any user exists.",
+        "description": "First-run only: create the owner account (and sign in). Requires the\none-time ``setup_token`` printed to the server console at startup (403 if\nwrong). Rejected with 409 as soon as any user exists.",
         "operationId": "setup_owner",
         "requestBody": {
           "content": {
@@ -73,6 +73,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -106,7 +116,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Self-registration; only when ``REGISTRATION_MODE=open`` (default closed).",
+        "description": "Self-registration; only when ``REGISTRATION_MODE=open``, which is\nallowed in development/test only (default closed). Rate-limited per IP.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -158,6 +168,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -186,6 +206,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "description": "Change the signed-in user's password. Every session of the user is\nrevoked (other browsers are signed out); this browser gets a fresh session\ncookie. 400 if ``current_password`` is wrong.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -4241,6 +4326,30 @@
         ],
         "title": "LoginRequest"
       },
+      "PasswordChangeRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 1024,
+            "format": "password",
+            "title": "Current Password",
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "format": "password",
+            "title": "New Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeRequest"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -4938,13 +5047,22 @@
             "maxLength": 64,
             "title": "Timezone",
             "default": "UTC"
+          },
+          "setup_token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "format": "password",
+            "title": "Setup Token",
+            "writeOnly": true
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "email",
-          "password"
+          "password",
+          "setup_token"
         ],
         "title": "SetupRequest"
       },

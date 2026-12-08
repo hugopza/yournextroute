@@ -9,7 +9,7 @@ repository-root `.env` (copy `.env.example`; never commit `.env`).
 | Variable | Role | Used by | Notes |
 |---|---|---|---|
 | `DATABASE_URL` | owner/migrator (locally the compose superuser `ynr`) | Alembic, test harness setup | Owns the tables; bypasses RLS. Never used by the running API. |
-| `APP_DATABASE_URL` | `ynr_app` | the API at runtime | Not an owner, no `BYPASSRLS`, least-privilege grants. The API refuses to connect with a role that is superuser, `BYPASSRLS` or owns tables. |
+| `APP_DATABASE_URL` | `ynr_app` | the API at runtime | Not an owner, no `BYPASSRLS`, least-privilege grants. The API refuses to connect with a role that is superuser, `BYPASSRLS` or owns relations in `public`, directly or through (transitive) role membership. |
 
 Add to your `.env` (dev-only password, pick your own):
 
@@ -18,8 +18,18 @@ APP_DATABASE_URL=postgresql+psycopg://ynr_app:ynr_app_dev_password@localhost:543
 ```
 
 Migration `0002` creates `ynr_app` as `NOLOGIN`; every `alembic upgrade` then
-sets `LOGIN` and the password from `APP_DATABASE_URL`. The role is cluster-wide
-and is not dropped on downgrade.
+sets `LOGIN` and the password from `APP_DATABASE_URL`. The password is sent only
+as a SCRAM-SHA-256 verifier computed client-side (never in plain text in the
+`ALTER ROLE` statement), and nothing is altered when the stored verifier already
+matches. The password must be printable ASCII. The role is cluster-wide and is
+not dropped on downgrade.
+
+`user` (migration `0007`): `ynr_app` sees only the current user's row (RLS
+`id = app_current_user_id()`), cannot read `password_hash`, can update only
+`display_name`, `timezone`, `last_login_at`, and has no INSERT/DELETE.
+Pre-login needs go through SECURITY DEFINER functions (`auth_users_exist`,
+`auth_lookup_user`, `auth_create_user`, `auth_set_password_hash`,
+`app_active_user_ids`), executable only by `ynr_app`.
 
 Every request runs in one transaction that starts with
 `set_config('app.user_id', <uuid>, true)` (transaction-local). Private tables
@@ -40,6 +50,7 @@ uv run mypy                             # strict type check
 uv run python -m app.openapi_export     # regenerate openapi.json (commit it)
 uv run python -m app.openapi_export --check   # fail if openapi.json is stale
 uv run python -m app.scripts.import_companies <file.json> --user-email <email> [--dry-run]
+uv run python -m app.scripts.create_owner --email <email> [--timezone Europe/Madrid]
 ```
 
 ## Jobs, sources and companies (T-107)
@@ -61,15 +72,26 @@ uv run python -m app.scripts.import_companies <file.json> --user-email <email> [
   (`is_startup=true`), contacts and `why_relevant` in the given user's private
   tables, and creates sources only for verified ATS endpoints. Idempotent.
 
-First run: `GET /api/v1/auth/status` reports `setup_required: true`;
-`POST /api/v1/auth/setup` creates the owner account and signs in. Afterwards
-setup returns 409 and self-registration is closed (`REGISTRATION_MODE=closed`,
-default; `open` enables `POST /api/v1/auth/register`).
+## First run
+
+`GET /api/v1/auth/status` reports `setup_required: true`. While no account
+exists, the API prints a one-time **setup token** to its console at startup
+(random per process, or `SETUP_TOKEN` from the environment).
+`POST /api/v1/auth/setup` needs it in `setup_token` (403 if wrong), creates the
+owner account and signs in. Alternatively, create the owner from a shell with
+`uv run python -m app.scripts.create_owner --email <email>` (password prompted).
+Once any account exists, setup returns 409 and the CLI refuses.
+
+Self-registration is closed (`REGISTRATION_MODE=closed`, default). `open`
+enables `POST /api/v1/auth/register` but is refused at startup unless `APP_ENV`
+is `development` or `test`: its responses differ for existing and new emails
+(account enumeration) until invitations or email verification exist.
 
 ## Tests
 
-`uv run pytest` drops, recreates and migrates a separate database
-(`<dev db>_test`, override with `TEST_DATABASE_NAME`) on the same server, using
+`uv run pytest` creates and migrates a separate database on the same server
+(`<dev db>_test_<random>`, unique per run and dropped afterwards; or
+`TEST_DATABASE_NAME`, a lower-case identifier, dropped at start and kept), using
 `DATABASE_URL` for setup and `APP_DATABASE_URL` (pointed at the test DB) for the
 API, so RLS is exercised as in production. The dev database is not touched.
 Without `DATABASE_URL`/`APP_DATABASE_URL` the database tests are skipped; set
@@ -82,22 +104,37 @@ Without `DATABASE_URL`/`APP_DATABASE_URL` the database tests are skipped; set
 - `tests/test_openapi.py` — fails if `openapi.json` is stale.
 - `tests/test_sync.py`, `tests/test_*_api.py` — sync, dedup and expiry against
   fictional boards served by `httpx.MockTransport` (`tests/boards.py`, no network).
-- If another checkout runs tests on the same server at the same time, give each
-  a different `TEST_DATABASE_NAME` (the test DB is dropped at session start).
+- Concurrent runs on one server are safe by default (unique DB names). When
+  pinning `TEST_DATABASE_NAME`, give each checkout a different one.
+- Tests act as the SPA: `tests.helpers.browser(app)` sends `Origin` (CSRF).
 
 ## Auth and security notes
 
 - Passwords: Argon2id (argon2-cffi defaults, RFC 9106 low-memory profile).
+- Passwords: the dummy hash for unknown-email logins is precomputed at startup.
 - Sessions: 256-bit opaque token in cookie `ynr_session` (`HttpOnly`,
-  `SameSite=Lax`, `Path=/`, `Secure` unless `APP_ENV` is `development`/`test`
-  or `SESSION_COOKIE_SECURE` overrides it). Only the SHA-256 is stored. 30-day
-  sliding expiry (refreshed at most every 5 minutes); logout deletes the row.
-- CSRF: `SameSite=Lax` + an Origin / `Sec-Fetch-Site` check on every
-  POST/PUT/PATCH/DELETE (`app/core/security/csrf.py`): the Origin must be the
-  API's own origin or one of `CORS_ORIGINS`; `Sec-Fetch-Site: cross-site`
-  without a trusted Origin is rejected. Mutations take JSON bodies.
-- Login rate limit: in-memory, 5 failures per email / 20 per IP in 15 minutes
-  (`LOGIN_MAX_FAILURES`, `LOGIN_FAILURE_WINDOW_SECONDS`) → 429 + `Retry-After`.
-  Per process only.
+  `SameSite=Lax`, `Path=/`, `Secure` unless `APP_ENV` is `development`/`test`).
+  `SESSION_COOKIE_SECURE=false` is refused outside development/test. Only the
+  SHA-256 is stored. 30-day sliding expiry (refreshed at most every 5 minutes);
+  logout deletes the row.
+- Password change: `POST /api/v1/auth/password`
+  `{current_password, new_password}` → 204; revokes every session of the user
+  and sets a fresh cookie for the current browser; 400 if the current password
+  is wrong (5 failures per user per window → 429).
+- CSRF (`app/core/security/csrf.py`), on every POST/PUT/PATCH/DELETE: an
+  `Origin` must be one of `CORS_ORIGINS` or the API's own origin with a Host in
+  `ALLOWED_HOSTS` (default `localhost,127.0.0.1,[::1]`; DNS-rebinding names do
+  not count as own). Without `Origin`, `Sec-Fetch-Site` other than
+  `same-origin` is rejected, and a request carrying the session cookie with
+  neither header is rejected. Requests without a session cookie and without
+  either header (curl, scripts) are allowed. Mutations take JSON bodies.
+- Rate limits (in memory, per process, atomic reservation *before* hashing,
+  bounded to `RATE_LIMIT_MAX_KEYS` keys per bucket with periodic purge):
+  login 5 failures per email+IP and 20 per email / per IP in 15 minutes
+  (`LOGIN_MAX_FAILURES`, `LOGIN_FAILURE_WINDOW_SECONDS`); registration
+  `REGISTER_MAX_ATTEMPTS` (10) per IP; → 429 + `Retry-After`.
 - Errors are RFC 9457 `application/problem+json`; validation errors never echo
-  submitted values.
+  submitted values. Engines use `hide_parameters=True`; database errors return a
+  generic 500 and are logged as class + SQLSTATE + table/constraint names only
+  (driver messages, which may quote row values, are dropped, also from
+  `log.exception` in background jobs).
