@@ -53,7 +53,9 @@ def upgrade() -> None:
         sa.Column(
             "user_id",
             pg.UUID(as_uuid=True),
-            sa.ForeignKey("user.id", ondelete="CASCADE", name="fk_session_user_id_user"),
+            sa.ForeignKey(
+                "user.id", ondelete="CASCADE", name="fk_session_user_id_user"
+            ),
             nullable=False,
         ),
         sa.Column("token_hash", sa.String(64), nullable=False),
@@ -72,32 +74,53 @@ def upgrade() -> None:
         sa.Column(
             "user_id",
             pg.UUID(as_uuid=True),
-            sa.ForeignKey("user.id", ondelete="CASCADE", name="fk_user_settings_user_id_user"),
+            sa.ForeignKey(
+                "user.id", ondelete="CASCADE", name="fk_user_settings_user_id_user"
+            ),
             nullable=False,
         ),
         sa.Column("theme", sa.String(16), nullable=False, server_default="system"),
         sa.Column("followup_days", sa.Integer(), nullable=False, server_default="7"),
-        sa.Column("sync_interval_hours", sa.Integer(), nullable=False, server_default="6"),
-        sa.Column("ai_enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column(
-            "ai_monthly_budget_microusd", sa.BigInteger(), nullable=False, server_default="0"
+            "sync_interval_hours", sa.Integer(), nullable=False, server_default="6"
         ),
         sa.Column(
-            "matching_config", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")
+            "ai_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
+        sa.Column(
+            "ai_monthly_budget_microusd",
+            sa.BigInteger(),
+            nullable=False,
+            server_default="0",
+        ),
+        sa.Column(
+            "matching_config",
+            pg.JSONB(),
+            nullable=False,
+            server_default=sa.text("'{}'::jsonb"),
         ),
         sa.Column("matching_config_hash", sa.String(64)),
-        sa.Column("tone_prefs", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
+        sa.Column(
+            "tone_prefs",
+            pg.JSONB(),
+            nullable=False,
+            server_default=sa.text("'{}'::jsonb"),
+        ),
         *_timestamps(),
         sa.UniqueConstraint("user_id", name="uq_user_settings_user_id"),
-        sa.CheckConstraint("theme in ('system', 'light', 'dark')", name="ck_user_settings_theme"),
+        sa.CheckConstraint(
+            "theme in ('system', 'light', 'dark')", name="ck_user_settings_theme"
+        ),
         sa.CheckConstraint(
             "followup_days between 1 and 90", name="ck_user_settings_followup_days"
         ),
         sa.CheckConstraint(
-            "sync_interval_hours between 1 and 168", name="ck_user_settings_sync_interval_hours"
+            "sync_interval_hours between 1 and 168",
+            name="ck_user_settings_sync_interval_hours",
         ),
         sa.CheckConstraint(
-            "ai_monthly_budget_microusd >= 0", name="ck_user_settings_ai_budget_non_negative"
+            "ai_monthly_budget_microusd >= 0",
+            name="ck_user_settings_ai_budget_non_negative",
         ),
     )
 

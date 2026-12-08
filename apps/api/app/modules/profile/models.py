@@ -28,7 +28,9 @@ class ProfileVersion(IdMixin, Base):
         UniqueConstraint("user_id", "version_no"),
         UniqueConstraint("user_id", "id"),
         CheckConstraint("version_no >= 1", name="version_no_positive"),
-        CheckConstraint("origin in ('manual', 'import', 'ai_extract_confirmed')", name="origin"),
+        CheckConstraint(
+            "origin in ('manual', 'import', 'ai_extract_confirmed')", name="origin"
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -38,7 +40,9 @@ class ProfileVersion(IdMixin, Base):
     facts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     preferences: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    origin: Mapped[str] = mapped_column(String(32), nullable=False, server_default="manual")
+    origin: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default="manual"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -56,7 +60,10 @@ class UserProfile(IdMixin, TimestampMixin, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user.id", ondelete="CASCADE"), nullable=False, unique=True
+        UUID(as_uuid=True),
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
     )
     facts: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")

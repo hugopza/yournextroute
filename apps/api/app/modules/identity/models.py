@@ -29,15 +29,26 @@ class User(IdMixin, TimestampMixin, Base):
         CheckConstraint("role in ('owner', 'member')", name="role"),
         CheckConstraint("status in ('active', 'disabled')", name="status"),
         # At most one owner account per installation.
-        Index("uq_user_single_owner", "role", unique=True, postgresql_where=text("role = 'owner'")),
+        Index(
+            "uq_user_single_owner",
+            "role",
+            unique=True,
+            postgresql_where=text("role = 'owner'"),
+        ),
     )
 
     email: Mapped[str] = mapped_column(CITEXT, nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(200))
-    timezone: Mapped[str] = mapped_column(String(64), nullable=False, server_default="UTC")
-    role: Mapped[str] = mapped_column(String(16), nullable=False, server_default="member")
-    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
+    timezone: Mapped[str] = mapped_column(
+        String(64), nullable=False, server_default="UTC"
+    )
+    role: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="member"
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="active"
+    )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -47,12 +58,21 @@ class AuthSession(IdMixin, Base):
     __tablename__ = "session"
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+        UUID(as_uuid=True),
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     user_agent: Mapped[str | None] = mapped_column(String(512))
 
 
@@ -61,17 +81,32 @@ class UserSettings(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("theme in ('system', 'light', 'dark')", name="theme"),
         CheckConstraint("followup_days between 1 and 90", name="followup_days"),
-        CheckConstraint("sync_interval_hours between 1 and 168", name="sync_interval_hours"),
-        CheckConstraint("ai_monthly_budget_microusd >= 0", name="ai_budget_non_negative"),
+        CheckConstraint(
+            "sync_interval_hours between 1 and 168", name="sync_interval_hours"
+        ),
+        CheckConstraint(
+            "ai_monthly_budget_microusd >= 0", name="ai_budget_non_negative"
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user.id", ondelete="CASCADE"), nullable=False, unique=True
+        UUID(as_uuid=True),
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
     )
-    theme: Mapped[str] = mapped_column(String(16), nullable=False, server_default="system")
-    followup_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="7")
-    sync_interval_hours: Mapped[int] = mapped_column(Integer, nullable=False, server_default="6")
-    ai_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    theme: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="system"
+    )
+    followup_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="7"
+    )
+    sync_interval_hours: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="6"
+    )
+    ai_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     ai_monthly_budget_microusd: Mapped[int] = mapped_column(
         BigInteger, nullable=False, server_default="0"
     )

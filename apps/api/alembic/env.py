@@ -30,7 +30,9 @@ def _sync_app_role_login(connection: Connection, app_database_url: str) -> None:
     if not exists or not url.password:
         return
     statement = connection.execute(
-        text("select format('ALTER ROLE %I WITH LOGIN PASSWORD %L', cast(:r as text), cast(:p as text))"),
+        text(
+            "select format('ALTER ROLE %I WITH LOGIN PASSWORD %L', cast(:r as text), cast(:p as text))"
+        ),
         {"r": APP_ROLE, "p": url.password},
     ).scalar_one()
     connection.exec_driver_sql(statement)
@@ -40,7 +42,9 @@ def run_migrations() -> None:
     config = context.config
     settings = Settings()
     database_url = config.attributes.get("database_url") or settings.database_url
-    app_database_url = config.attributes.get("app_database_url") or settings.app_database_url
+    app_database_url = (
+        config.attributes.get("app_database_url") or settings.app_database_url
+    )
     if not database_url:
         raise RuntimeError("Set DATABASE_URL before running Alembic migrations.")
 

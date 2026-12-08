@@ -21,7 +21,9 @@ def upgrade() -> None:
         sa.Column(
             "user_id",
             pg.UUID(as_uuid=True),
-            sa.ForeignKey("user.id", ondelete="CASCADE", name="fk_profile_version_user_id_user"),
+            sa.ForeignKey(
+                "user.id", ondelete="CASCADE", name="fk_profile_version_user_id_user"
+            ),
             nullable=False,
         ),
         sa.Column("version_no", sa.Integer(), nullable=False),
@@ -30,9 +32,13 @@ def upgrade() -> None:
         sa.Column("content_hash", sa.String(64), nullable=False),
         sa.Column("origin", sa.String(32), nullable=False, server_default="manual"),
         sa.Column("created_at", TS, nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint("user_id", "version_no", name="uq_profile_version_user_id_version_no"),
+        sa.UniqueConstraint(
+            "user_id", "version_no", name="uq_profile_version_user_id_version_no"
+        ),
         sa.UniqueConstraint("user_id", "id", name="uq_profile_version_user_id_id"),
-        sa.CheckConstraint("version_no >= 1", name="ck_profile_version_version_no_positive"),
+        sa.CheckConstraint(
+            "version_no >= 1", name="ck_profile_version_version_no_positive"
+        ),
         sa.CheckConstraint(
             "origin in ('manual', 'import', 'ai_extract_confirmed')",
             name="ck_profile_version_origin",
@@ -49,12 +55,19 @@ def upgrade() -> None:
         sa.Column(
             "user_id",
             pg.UUID(as_uuid=True),
-            sa.ForeignKey("user.id", ondelete="CASCADE", name="fk_user_profile_user_id_user"),
+            sa.ForeignKey(
+                "user.id", ondelete="CASCADE", name="fk_user_profile_user_id_user"
+            ),
             nullable=False,
         ),
-        sa.Column("facts", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column(
-            "preferences", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")
+            "facts", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")
+        ),
+        sa.Column(
+            "preferences",
+            pg.JSONB(),
+            nullable=False,
+            server_default=sa.text("'{}'::jsonb"),
         ),
         sa.Column("current_version_id", pg.UUID(as_uuid=True)),
         sa.Column("created_at", TS, nullable=False, server_default=sa.func.now()),
