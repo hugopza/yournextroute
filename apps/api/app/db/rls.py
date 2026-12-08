@@ -37,5 +37,31 @@ def disable_owner_rls_sql(table: str) -> list[str]:
     ]
 
 
+VISIBILITY_POLICY_SUFFIX = "_visibility"
+
+
+def enable_catalog_visibility_rls_sql(table: str) -> list[str]:
+    """RLS for shared catalog tables with a nullable ``owner_user_id``.
+
+    A row is visible and writable when it is shared (``owner_user_id IS NULL``)
+    or owned by the current user. Without a user context only shared rows
+    match, so background sync never sees or creates private rows by accident.
+    """
+    policy = f"{table}{VISIBILITY_POLICY_SUFFIX}"
+    condition = "(owner_user_id IS NULL OR owner_user_id = app_current_user_id())"
+    return [
+        f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY',
+        f'CREATE POLICY {policy} ON "{table}" USING {condition} WITH CHECK {condition}',
+    ]
+
+
+def disable_catalog_visibility_rls_sql(table: str) -> list[str]:
+    policy = f"{table}{VISIBILITY_POLICY_SUFFIX}"
+    return [
+        f'DROP POLICY IF EXISTS {policy} ON "{table}"',
+        f'ALTER TABLE "{table}" DISABLE ROW LEVEL SECURITY',
+    ]
+
+
 def grant_sql(table: str, privileges: str) -> str:
     return f'GRANT {privileges} ON "{table}" TO {APP_ROLE}'

@@ -1,0 +1,94 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.core.errors import problem_responses
+from app.core.query import InvalidCursorError
+from app.modules.connectors.base import SeniorityLevel
+from app.modules.identity.deps import CurrentAuth
+from app.modules.jobs import service
+from app.modules.jobs.repo import JobFilters, JobRepo
+from app.modules.jobs.schemas import (
+    JobDetail,
+    JobPage,
+    JobSort,
+    JobStatus,
+    UserJobOut,
+    UserJobState,
+    UserJobUpdate,
+    Workplace,
+)
+
+router = APIRouter(
+    prefix="/api/v1/jobs", tags=["jobs"], responses=problem_responses(401)
+)
+
+
+def get_job_repo(auth: CurrentAuth) -> JobRepo:
+    """The only way to obtain a JobRepo: bound to the authenticated user."""
+    return JobRepo(auth.db, auth.user.id)
+
+
+Repo = Annotated[JobRepo, Depends(get_job_repo)]
+Filter = Annotated[str | None, Query(min_length=1, max_length=200)]
+_JOB_404 = HTTPException(status_code=404, detail="Job not found.")
+
+
+@router.get("", operation_id="list_jobs", responses=problem_responses(422))
+def list_jobs(
+    repo: Repo,
+    q: Filter = None,
+    company_id: uuid.UUID | None = None,
+    company: Filter = None,
+    location: Filter = None,
+    workplace: Workplace | None = None,
+    seniority: SeniorityLevel | None = None,
+    status: JobStatus | None = None,
+    state: UserJobState | None = None,
+    include_dismissed: bool = False,
+    source_id: uuid.UUID | None = None,
+    sort: JobSort = "newest",
+    cursor: Annotated[str | None, Query(max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> JobPage:
+    """Jobs from the shared catalog plus the user's private ones. Dismissed jobs
+    are hidden unless ``state=dismissed`` or ``include_dismissed=true``."""
+    filters = JobFilters(
+        q=q,
+        company_id=company_id,
+        company=company,
+        location=location,
+        workplace=workplace,
+        seniority=seniority,
+        status=status,
+        state=state,
+        include_dismissed=include_dismissed,
+        source_id=source_id,
+        sort=sort,
+    )
+    try:
+        return service.list_jobs(repo, filters, cursor=cursor, limit=limit)
+    except InvalidCursorError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{job_id}", operation_id="get_job", responses=problem_responses(404))
+def get_job(job_id: uuid.UUID, repo: Repo) -> JobDetail:
+    try:
+        return service.get_job(repo, job_id)
+    except service.JobNotFoundError as exc:
+        raise _JOB_404 from exc
+
+
+@router.patch(
+    "/{job_id}/user-state",
+    operation_id="update_job_user_state",
+    responses=problem_responses(404, 422),
+)
+def update_user_state(job_id: uuid.UUID, body: UserJobUpdate, repo: Repo) -> UserJobOut:
+    """Save, dismiss or reset a job and keep private notes about it."""
+    try:
+        return service.update_user_job(repo, job_id, body)
+    except service.JobNotFoundError as exc:
+        raise _JOB_404 from exc

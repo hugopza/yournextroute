@@ -39,7 +39,27 @@ uv run ruff format .                    # format
 uv run mypy                             # strict type check
 uv run python -m app.openapi_export     # regenerate openapi.json (commit it)
 uv run python -m app.openapi_export --check   # fail if openapi.json is stale
+uv run python -m app.scripts.import_companies <file.json> --user-email <email> [--dry-run]
 ```
+
+## Jobs, sources and companies (T-107)
+
+- `POST /api/v1/sources` subscribes the user to a public Greenhouse/Ashby/Lever
+  board (the `source` row is shared; the subscription is private). Lever has no
+  connector yet (`syncable: false`).
+- `POST /api/v1/sources/{id}/sync` fetches now and returns the finished run;
+  `POST /api/v1/sources/sync` queues all active subscriptions (202).
+- Scheduler: `SCHEDULER_ENABLED=true` starts APScheduler in-process; a tick
+  (`SCHEDULER_TICK_SECONDS`, default 60) syncs sources whose shortest
+  subscriber interval (default 6 h) elapsed. One leader per database
+  (advisory lock); one sync per source (advisory lock).
+- Jobs close (`closed_evidence`) only when a successful full listing of every
+  source carrying them no longer lists them; failed or partial fetches never
+  close anything. Raw description HTML is stored but only the nh3-sanitised
+  `description_html_safe` is returned.
+- The import script puts company facts in the shared catalog
+  (`is_startup=true`), contacts and `why_relevant` in the given user's private
+  tables, and creates sources only for verified ATS endpoints. Idempotent.
 
 First run: `GET /api/v1/auth/status` reports `setup_required: true`;
 `POST /api/v1/auth/setup` creates the owner account and signs in. Afterwards
@@ -60,6 +80,10 @@ Without `DATABASE_URL`/`APP_DATABASE_URL` the database tests are skipped; set
 - `tests/test_schema.py` — fails if any table with `user_id` lacks RLS or a
   policy scoped by `app_current_user_id()`, or if `ynr_app` could bypass RLS.
 - `tests/test_openapi.py` — fails if `openapi.json` is stale.
+- `tests/test_sync.py`, `tests/test_*_api.py` — sync, dedup and expiry against
+  fictional boards served by `httpx.MockTransport` (`tests/boards.py`, no network).
+- If another checkout runs tests on the same server at the same time, give each
+  a different `TEST_DATABASE_NAME` (the test DB is dropped at session start).
 
 ## Auth and security notes
 

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Examplecorp",
+    "website": "https://www.examplecorp.test",
+    "description": "FICTIONAL test company that builds imaginary scheduling software.",
+    "sector": "SaaS",
+    "city": "Dublin",
+    "founded": null,
+    "size_hint": null,
+    "stage_or_funding": null,
+    "tech_hints": ["Python", "React"],
+    "careers_url": "https://www.examplecorp.test/careers",
+    "ats": {"type": "greenhouse", "token": "examplecorp", "endpoint_verified": true},
+    "open_roles_ireland": 2,
+    "junior_friendly_signal": null,
+    "linkedin_company_url": null,
+    "contacts": [
+      {
+        "kind": "generic_email",
+        "name": null,
+        "role": "Careers contact (fictional)",
+        "email": "careers@examplecorp.test",
+        "public_profile_url": null,
+        "source_url": "https://www.examplecorp.test/contact",
+        "verified_at": "2026-12-01",
+        "confidence": "high"
+      },
+      {
+        "kind": "person",
+        "name": "Alex Example",
+        "role": "CTO (fictional)",
+        "email": null,
+        "public_profile_url": null,
+        "source_url": "https://www.examplecorp.test/about",
+        "verified_at": "2026-12-01",
+        "confidence": "medium"
+      }
+    ],
+    "why_relevant": "Fictional reason: small Python team.",
+    "sources": ["https://www.examplecorp.test/about"]
+  },
+  {
+    "name": "Fictionalabs",
+    "website": "https://fictionalabs.test",
+    "description": "FICTIONAL test company in imaginary fintech.",
+    "sector": "Fintech",
+    "city": "Cork",
+    "founded": null,
+    "size_hint": null,
+    "stage_or_funding": null,
+    "tech_hints": [],
+    "careers_url": null,
+    "ats": {"type": "ashby", "token": "fictionalabs", "endpoint_verified": true},
+    "open_roles_ireland": null,
+    "junior_friendly_signal": "Fictional graduate programme mention.",
+    "linkedin_company_url": "https://www.linkedin.com/company/fictionalabs-test",
+    "contacts": [],
+    "why_relevant": "Fictional reason: fintech.",
+    "sources": ["https://fictionalabs.test/"]
+  },
+  {
+    "name": "Leverless Fictional",
+    "website": "https://leverless.test",
+    "description": "FICTIONAL company with an unverified ATS.",
+    "sector": "Healthtech",
+    "city": "Galway",
+    "tech_hints": [],
+    "careers_url": null,
+    "ats": {"type": "lever", "token": "leverless", "endpoint_verified": false},
+    "contacts": [
+      {
+        "kind": "person",
+        "name": null,
+        "role": "Nobody",
+        "email": null,
+        "source_url": "https://leverless.test/",
+        "verified_at": "2026-12-01",
+        "confidence": "high"
+      }
+    ],
+    "why_relevant": null,
+    "sources": []
+  },
+  {
+    "name": "Unknown ATS Fictional",
+    "website": "https://unknown-ats.test",
+    "description": "FICTIONAL company with a verified Lever board.",
+    "sector": "Developer tools",
+    "city": "Limerick",
+    "tech_hints": [],
+    "careers_url": null,
+    "ats": {"type": "lever", "token": "unknownats", "endpoint_verified": true},
+    "contacts": [],
+    "why_relevant": null,
+    "sources": []
+  },
+  {"website": "https://no-name.test"}
+]
