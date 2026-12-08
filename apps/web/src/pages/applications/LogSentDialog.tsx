@@ -16,6 +16,15 @@ export type LogSentOptions = {
   jobTitle?: string
   /** Log a message for an application that already exists (card menu, drawer). */
   applicationId?: string
+  /** Prefill from the preparation workspace. */
+  channel?: ApplicationChannel
+  contactIds?: string[]
+  message?: string
+  cvLabel?: string
+  /** The exact CV version sent; the API locks it. */
+  resumeVersionId?: string
+  /** Called after the application was logged (e.g. to mark a draft as used). */
+  onLogged?: () => void
 }
 
 const verificationLabel = { verified: 'Verified', unverified: 'Unverified', inferred: 'Inferred' } as const
@@ -115,12 +124,12 @@ export function LogSentDialog({ options, onClose }: { options: LogSentOptions; o
     options.companyId ? { id: options.companyId, name: options.companyName ?? 'Company' } : null,
   )
   const [jobId, setJobId] = useState(options.jobId ?? '')
-  const [channel, setChannel] = useState<ApplicationChannel>(lastUsed.channel ?? 'email')
-  const [pickedContacts, setPickedContacts] = useState<string[] | null>(null)
-  const [cvLabel, setCvLabel] = useState(lastUsed.cvLabel ?? '')
+  const [channel, setChannel] = useState<ApplicationChannel>(options.channel ?? lastUsed.channel ?? 'email')
+  const [pickedContacts, setPickedContacts] = useState<string[] | null>(options.contactIds ?? null)
+  const [cvLabel, setCvLabel] = useState(options.cvLabel ?? lastUsed.cvLabel ?? '')
   const [sentAt, setSentAt] = useState(() => toLocalInput(new Date()))
   const [sentAtTouched, setSentAtTouched] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(options.message ?? '')
   const [submitted, setSubmitted] = useState(false)
 
   const logSent = useLogSent()
@@ -143,13 +152,15 @@ export function LogSentDialog({ options, onClose }: { options: LogSentOptions; o
       idempotency_key: idempotencyKey,
       ...(options.applicationId ? { application_id: options.applicationId } : {}),
       ...(jobId ? { job_id: jobId } : {}),
+      ...(options.resumeVersionId ? { resume_version_id: options.resumeVersionId } : {}),
       ...(cvLabel.trim() ? { cv_label: cvLabel.trim() } : {}),
       ...(sentAtTouched && sentAt ? { sent_at: new Date(sentAt).toISOString() } : {}),
       ...(message.trim() ? { message: message.trim() } : {}),
     }
     logSent.mutate(body, {
       onSuccess: (result) => {
-        saveLastUsed({ channel, cvLabel: cvLabel.trim() || undefined })
+        saveLastUsed({ channel, cvLabel: options.resumeVersionId ? undefined : cvLabel.trim() || undefined })
+        options.onLogged?.()
         const text = `Logged as sent to ${company.name}`
         if (result.event_id) {
           toastWithUndo(text, () => undo(result.application.id, result.event_id!, 'Log'))

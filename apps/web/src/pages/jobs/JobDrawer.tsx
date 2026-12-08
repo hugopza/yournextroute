@@ -1,6 +1,6 @@
-import { Bookmark, EyeOff, Send, Undo2 } from 'lucide-react'
+import { Bookmark, ClipboardPen, EyeOff, Send, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useCreateApplication, useJob, useUpdateJobState } from '@/api/hooks'
 import type { Schemas } from '@/api/client'
 import { Drawer, ExternalLink } from '@/components/Drawer'
@@ -27,6 +27,7 @@ function JobBody({ job }: { job: Job }) {
   const update = useUpdateJobState(job.id)
   const createApplication = useCreateApplication()
   const logSent = useLogSentDialog()
+  const navigate = useNavigate()
   const [notes, setNotes] = useState(job.notes ?? '')
   const text = descriptionText(job)
   const applyHref = safeHref(job.apply_url) ?? safeHref(job.canonical_url)
@@ -85,6 +86,9 @@ function JobBody({ job }: { job: Job }) {
           }
         >
           <Send className="size-4" aria-hidden="true" /> Log sent
+        </Button>
+        <Button variant="secondary" onClick={() => navigate(`/prepare?job=${job.id}`)}>
+          <ClipboardPen className="size-4" aria-hidden="true" /> Prepare application
         </Button>
       </div>
 

@@ -14,10 +14,12 @@ import { Modal } from '@/components/Modal'
 import { Button, Field, TextArea, TextInput } from '@/components/ui/controls'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { toastError, toastSuccess } from '@/lib/toast'
-import { cleanContent, ContentEditor, type CvContent } from '@/pages/cv/ContentEditor'
-import { KindBadge, LockedBadge, useDownloadVersion, versionName } from '@/pages/cv/versions'
+import { cleanContent, type CvContent } from '@/pages/cv/content'
+import { ContentEditor } from '@/pages/cv/ContentEditor'
+import { KindBadge, LockedBadge } from '@/pages/cv/versions'
+import { useDownloadVersion, versionName } from '@/pages/cv/versionUtils'
 
-export const MAX_CV_BYTES = 5 * 1024 * 1024
+const MAX_CV_BYTES = 5 * 1024 * 1024
 const ACCEPT = '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 function validateFile(file: File): string | null {

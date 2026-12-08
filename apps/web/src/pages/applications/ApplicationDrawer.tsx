@@ -21,6 +21,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { toastError, toastSuccess, toastWithUndo } from '@/lib/toast'
 import { useLogSentDialog } from '@/pages/applications/LogSentContext'
 import { FollowUpBadge, OriginBadge, StatusSelect } from '@/pages/applications/parts'
+import { PreparedSection } from '@/pages/applications/PreparedSection'
 import { useStatusChangeWithUndo, useUndoWithToast } from '@/pages/applications/useStatusChange'
 
 type Detail = Schemas['ApplicationDetail']
@@ -347,6 +348,7 @@ function ApplicationBody({ app }: { app: Detail }) {
       )}
 
       <DetailsForm app={app} />
+      <PreparedSection app={app} />
       <ContactsSection app={app} />
       <FollowUpsSection app={app} />
 

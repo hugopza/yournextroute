@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import type { Schemas } from '@/api/client'
 import { Button, Field, TextArea, TextInput } from '@/components/ui/controls'
 
-export type CvContent = Schemas['ResumeContent']
+import type { CvContent } from '@/pages/cv/content'
 type Work = CvContent['work'][number]
 type Education = CvContent['education'][number]
 type Project = CvContent['projects'][number]
@@ -87,18 +86,6 @@ function Highlights({
       )}
     </Field>
   )
-}
-
-const withoutBlank = <T extends { text: string }>(items: T[]) => items.filter((item) => item.text.trim() !== '')
-
-/** Normalises text-area edits before they are sent to the API. */
-export function cleanContent(content: CvContent): CvContent {
-  return {
-    ...content,
-    work: content.work.map((w) => ({ ...w, highlights: withoutBlank(w.highlights) })),
-    education: content.education.map((e) => ({ ...e, highlights: e.highlights ? withoutBlank(e.highlights) : e.highlights })),
-    projects: content.projects.map((p) => ({ ...p, highlights: p.highlights ? withoutBlank(p.highlights) : p.highlights })),
-  } as CvContent
 }
 
 function replaceAt<T>(list: T[], index: number, next: T): T[] {
