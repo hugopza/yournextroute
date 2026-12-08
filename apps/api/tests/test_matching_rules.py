@@ -400,3 +400,47 @@ def test_clear_years_shortfall_is_flagged_and_capped_but_not_a_seniority_block()
     assert [f.code for f in match.hard_flags] == ["years"]
     assert not match.blocks_recommended
     assert match.score is not None and match.score <= 50
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Junior Mechanical CAD Engineer / Designer",
+        "Spin Qubit Calibration Engineer",
+        "Electrical Engineer",
+        "RF Hardware Engineer",
+        "Field Applications Engineer",
+        "Process Engineer",
+        "Sales Engineer",
+        "GRC Analyst",
+        "Security Compliance Engineer",
+    ],
+)
+def test_off_domain_titles_are_capped_for_a_software_profile(title: str) -> None:
+    match = compute_match(
+        job(
+            title,
+            location_raw="Dublin, Ireland",
+            workplace="hybrid",
+            company_is_startup=True,
+        ),
+        profile(seniority=("junior", "mid")),
+        TODAY,
+    )
+    assert match.score is not None and match.score <= 45
+    assert any("outside your software profile" in g for g in match.gaps)
+    assert match.rules_version == RULES_VERSION
+
+
+def test_off_domain_is_allowed_when_the_profile_targets_it() -> None:
+    hardware = profile(target_roles=("Hardware Engineer",), skills=("Python",))
+    match = compute_match(job("Hardware Engineer"), hardware, TODAY)
+    assert not any("outside your software profile" in g for g in match.gaps)
+    assert match.score is not None and match.score > 45
+
+
+def test_software_titles_mentioning_hardware_are_not_off_domain() -> None:
+    match = compute_match(
+        job("Software Engineer, Hardware Integration"), profile(), TODAY
+    )
+    assert not any("outside your software profile" in g for g in match.gaps)
