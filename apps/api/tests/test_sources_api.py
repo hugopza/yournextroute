@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from tests.api_helpers import subscribe, sync, use_fake_boards
 from tests.boards import FakeBoards, ashby_job, gh_job
-from tests.helpers import register, setup_owner
+from tests.helpers import browser, register, setup_owner
 
 
 def test_sources_require_auth(client: TestClient) -> None:
@@ -79,7 +79,7 @@ def test_invalid_board_token_is_rejected(client: TestClient) -> None:
 
 
 def test_source_is_shared_between_users(app: FastAPI) -> None:
-    a, b = TestClient(app), TestClient(app)
+    a, b = browser(app), browser(app)
     setup_owner(a)
     register(b)
     a_source = subscribe(a, "ashby", "fictionalabs")

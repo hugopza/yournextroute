@@ -6,13 +6,12 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.db.session import Database
 from app.scripts.import_companies import import_companies
-from tests.helpers import register, setup_owner, unique_email
+from tests.helpers import browser, register, setup_owner, unique_email
 
 FIXTURE = Path(__file__).parent / "fixtures" / "companies_fictional.json"
 
@@ -39,7 +38,7 @@ def counts(owner_engine: Engine) -> dict[str, int]:
 def test_import_is_idempotent_and_splits_shared_and_private(
     app: FastAPI, database: Database, owner_engine: Engine
 ) -> None:
-    owner = TestClient(app)
+    owner = browser(app)
     email = unique_email("importer")
     setup_owner(owner, email)
 
@@ -107,7 +106,7 @@ def test_import_is_idempotent_and_splits_shared_and_private(
 def test_imported_contacts_are_private_to_the_user(
     app: FastAPI, database: Database
 ) -> None:
-    a, b = TestClient(app), TestClient(app)
+    a, b = browser(app), browser(app)
     a_email = unique_email("a")
     setup_owner(a, a_email)
     register(b)
@@ -125,7 +124,7 @@ def test_dry_run_writes_nothing(
     app: FastAPI, database: Database, owner_engine: Engine
 ) -> None:
     email = unique_email("dry")
-    setup_owner(TestClient(app), email)
+    setup_owner(browser(app), email)
     stats = import_companies(database, entries(), user_email=email, dry_run=True)
     assert stats["companies_created"] == 4
     assert counts(owner_engine)["company"] == 0

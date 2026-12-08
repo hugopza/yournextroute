@@ -11,7 +11,9 @@ from app.core.security.tokens import hash_token
 from app.main import create_app
 from tests.helpers import (
     PASSWORD,
+    SETUP_TOKEN,
     TestDatabase,
+    browser,
     make_settings,
     setup_owner,
     unique_email,
@@ -45,6 +47,7 @@ def test_setup_creates_owner_and_signs_in(
             "email": email.upper(),
             "password": PASSWORD,
             "display_name": "Fictional Owner",
+            "setup_token": SETUP_TOKEN,
         },
     )
     assert response.status_code == 201
@@ -75,9 +78,14 @@ def test_setup_creates_owner_and_signs_in(
 
 def test_setup_only_once(client: TestClient, app: FastAPI) -> None:
     setup_owner(client)
-    other = TestClient(app)
+    other = browser(app)
     response = other.post(
-        "/api/v1/auth/setup", json={"email": unique_email(), "password": PASSWORD}
+        "/api/v1/auth/setup",
+        json={
+            "email": unique_email(),
+            "password": PASSWORD,
+            "setup_token": SETUP_TOKEN,
+        },
     )
     assert response.status_code == 409
     assert response.headers["content-type"].startswith("application/problem+json")
@@ -92,9 +100,9 @@ def test_registration_closed_by_default(
     assert Settings.model_fields["registration_mode"].default == "closed"
     app = create_app(settings_closed)
     try:
-        with TestClient(app) as client:
+        with browser(app) as client:
             setup_owner(client)
-            response = TestClient(app).post(
+            response = browser(app).post(
                 "/api/v1/auth/register",
                 json={"email": unique_email(), "password": PASSWORD},
             )
@@ -119,38 +127,38 @@ def test_login_logout_flow(
     email = unique_email("owner")
     setup_owner(client, email)
 
-    browser = TestClient(app)
-    assert browser.get("/api/v1/me").status_code == 401
+    web = browser(app)
+    assert web.get("/api/v1/me").status_code == 401
 
-    bad = browser.post(
+    bad = web.post(
         "/api/v1/auth/login", json={"email": email, "password": "wrong-password"}
     )
     assert bad.status_code == 401
     assert bad.json()["detail"] == "Invalid email or password."
 
-    unknown = browser.post(
+    unknown = web.post(
         "/api/v1/auth/login",
         json={"email": unique_email("nobody"), "password": PASSWORD},
     )
     assert unknown.status_code == 401
     assert unknown.json()["detail"] == bad.json()["detail"]  # no account enumeration
 
-    ok = browser.post(
+    ok = web.post(
         "/api/v1/auth/login", json={"email": email.upper(), "password": PASSWORD}
     )
     assert ok.status_code == 200
-    assert browser.get("/api/v1/me").json()["email"] == email
+    assert web.get("/api/v1/me").json()["email"] == email
 
-    token = browser.cookies.get(COOKIE)
+    token = web.cookies.get(COOKIE)
     assert token is not None
-    out = browser.post("/api/v1/auth/logout")
+    out = web.post("/api/v1/auth/logout")
     assert out.status_code == 204
     assert f'{COOKIE}=""' in _set_cookie_header(
         out
     ) or "Max-Age=0" in _set_cookie_header(out)
 
     # Server-side revocation: replaying the old token fails.
-    replay = TestClient(app, cookies={COOKIE: token})
+    replay = browser(app, cookies={COOKIE: token})
     assert replay.get("/api/v1/me").status_code == 401
     with owner_engine.connect() as conn:
         remaining = conn.execute(
@@ -160,16 +168,13 @@ def test_login_logout_flow(
     assert remaining == 0
 
     # Logout without a session is harmless.
-    assert TestClient(app).post("/api/v1/auth/logout").status_code == 204
+    assert browser(app).post("/api/v1/auth/logout").status_code == 204
 
 
 def test_garbage_cookie_is_rejected(app: FastAPI) -> None:
+    assert browser(app, cookies={COOKIE: "x" * 40}).get("/api/v1/me").status_code == 401
     assert (
-        TestClient(app, cookies={COOKIE: "x" * 40}).get("/api/v1/me").status_code == 401
-    )
-    assert (
-        TestClient(app, cookies={COOKIE: "x" * 5000}).get("/api/v1/me").status_code
-        == 401
+        browser(app, cookies={COOKIE: "x" * 5000}).get("/api/v1/me").status_code == 401
     )
 
 
@@ -214,7 +219,7 @@ def test_disabled_user_cannot_log_in_or_use_session(
     with owner_engine.begin() as conn:
         conn.execute(text("update \"user\" set status = 'disabled'"))
     assert client.get("/api/v1/me").status_code == 401
-    response = TestClient(app).post(
+    response = browser(app).post(
         "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
     )
     assert response.status_code == 401
@@ -223,18 +228,18 @@ def test_disabled_user_cannot_log_in_or_use_session(
 def test_login_rate_limited(client: TestClient, app: FastAPI) -> None:
     email = unique_email("owner")
     setup_owner(client, email)
-    browser = TestClient(app)
+    web = browser(app)
     for _ in range(5):
-        r = browser.post(
+        r = web.post(
             "/api/v1/auth/login", json={"email": email, "password": "wrong-password"}
         )
         assert r.status_code == 401
-    blocked = browser.post(
+    blocked = web.post(
         "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
     )
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
-    assert COOKIE not in browser.cookies
+    assert COOKIE not in web.cookies
 
 
 def test_validation_errors_do_not_echo_password(client: TestClient) -> None:
@@ -282,6 +287,55 @@ def test_csrf_origin_check(client: TestClient, app: FastAPI) -> None:
         "/api/v1/auth/login", json=creds, headers={"Origin": "http://testserver"}
     )
     assert same_origin.status_code == 200
+    # Non-browser client without a session cookie: no headers needed.
+    assert TestClient(app).post("/api/v1/auth/login", json=creds).status_code == 200
+
+
+def test_csrf_cookie_authenticated_mutation_needs_origin_or_fetch_site(
+    client: TestClient, app: FastAPI
+) -> None:
+    setup_owner(client)
+    token = client.cookies.get(COOKIE)
+    assert token is not None
+    bare = TestClient(app, cookies={COOKIE: token})
+    assert bare.get("/api/v1/settings").status_code == 200  # reads are fine
+    rejected = bare.patch("/api/v1/settings", json={"theme": "dark"})
+    assert rejected.status_code == 403
+    assert bare.post("/api/v1/auth/logout").status_code == 403
+    assert bare.get("/api/v1/me").status_code == 200  # session not revoked
+
+    same_site_only = bare.patch(
+        "/api/v1/settings",
+        json={"theme": "dark"},
+        headers={"Sec-Fetch-Site": "same-site"},
+    )
+    assert same_site_only.status_code == 403
+    same_origin = bare.patch(
+        "/api/v1/settings",
+        json={"theme": "dark"},
+        headers={"Sec-Fetch-Site": "same-origin"},
+    )
+    assert same_origin.status_code == 200
+
+
+def test_csrf_vite_proxy_and_dns_rebinding(client: TestClient, app: FastAPI) -> None:
+    setup_owner(client)
+    token = client.cookies.get(COOKIE)
+    assert token is not None
+    # Vite dev proxy (no changeOrigin): Host and Origin are the dev server's.
+    vite = TestClient(app, base_url="http://localhost:5173", cookies={COOKIE: token})
+    response = vite.patch(
+        "/api/v1/settings",
+        json={"theme": "dark"},
+        headers={"Origin": "http://localhost:5173", "Sec-Fetch-Site": "same-origin"},
+    )
+    assert response.status_code == 200
+    # A rebinding host name matches its own Origin but is not an allowed host.
+    rebinding = TestClient(app, base_url="http://attacker.example:8000")
+    response = rebinding.post(
+        "/api/v1/auth/logout", headers={"Origin": "http://attacker.example:8000"}
+    )
+    assert response.status_code == 403
 
 
 def test_settings_defaults_and_update(client: TestClient) -> None:
@@ -307,7 +361,7 @@ def test_settings_defaults_and_update(client: TestClient) -> None:
 
 
 def test_private_endpoints_require_auth(app: FastAPI) -> None:
-    anon = TestClient(app)
+    anon = browser(app)
     empty_profile: dict[str, object] = {"facts": {}, "preferences": {}}
     for method, path, body in [
         ("GET", "/api/v1/me", None),

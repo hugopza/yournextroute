@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
@@ -11,7 +10,7 @@ from app.modules.scheduler.runner import LeaderLock, SyncScheduler
 from app.modules.sources.service import SyncRunner, due_source_ids
 from tests.api_helpers import InlineExecutor, subscribe
 from tests.boards import FakeBoards, gh_job
-from tests.helpers import register, setup_owner
+from tests.helpers import browser, register, setup_owner
 
 
 def test_only_one_leader(database: Database) -> None:
@@ -30,7 +29,7 @@ def test_only_one_leader(database: Database) -> None:
 def test_due_sources_follow_active_subscriptions_and_intervals(
     app: FastAPI, database: Database, owner_engine: Engine
 ) -> None:
-    a, b = TestClient(app), TestClient(app)
+    a, b = browser(app), browser(app)
     setup_owner(a)
     register(b)
     gh = subscribe(a, "greenhouse", "examplecorp", interval_hours=24)
@@ -67,7 +66,7 @@ def test_tick_syncs_due_sources_once(
 ) -> None:
     boards = FakeBoards()
     boards.set_greenhouse("examplecorp", [gh_job(1, "Backend Engineer")])
-    client = TestClient(app)
+    client = browser(app)
     setup_owner(client)
     source = subscribe(client, "greenhouse", "examplecorp")
 
@@ -85,7 +84,7 @@ def test_tick_syncs_due_sources_once(
 
 def test_standby_does_not_sync(app: FastAPI, database: Database) -> None:
     boards = FakeBoards()
-    client = TestClient(app)
+    client = browser(app)
     setup_owner(client)
     subscribe(client, "greenhouse", "examplecorp")
     leader = LeaderLock(database)
@@ -109,6 +108,6 @@ def test_scheduler_starts_and_stops_with_the_app(test_db: object) -> None:
     app = create_app(
         make_settings(test_db, scheduler_enabled=True, scheduler_tick_seconds=3600)
     )
-    with TestClient(app) as client:
+    with browser(app) as client:
         assert client.get("/api/health").status_code == 200
     app.state.database.dispose()

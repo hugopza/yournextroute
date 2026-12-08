@@ -31,6 +31,12 @@ def _dummy_hash() -> str:
     return _hasher.hash("timing-equaliser-not-a-real-password")
 
 
+def warm_up() -> None:
+    """Precompute the dummy hash at startup, so the first unknown-email login
+    of a process is not measurably slower than the following ones."""
+    _dummy_hash()
+
+
 def burn_verification_time(password: str) -> None:
     """Spend the same time as a real verification (unknown email path), so
     response timing does not reveal whether an account exists."""

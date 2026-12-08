@@ -44,7 +44,7 @@ from app.db.session import Database
 from app.modules.companies import service as companies
 from app.modules.companies.models import ATS_TYPES, Company, Contact
 from app.modules.companies.repo import CompanyRepo
-from app.modules.identity.models import User
+from app.modules.identity import repo as identity_repo
 from app.modules.sources import service as sources
 from app.modules.sources.repo import SourceRepo
 
@@ -286,10 +286,10 @@ def import_companies(
 ) -> Counter[str]:
     stats: Counter[str] = Counter()
     with database.session() as db:
-        user = db.scalar(select(User).where(User.email == user_email))
-        if user is None:
+        credentials = identity_repo.lookup_credentials(db, user_email.strip().lower())
+        if credentials is None:
             raise LookupError("No user with that email.")
-        user_id = user.id
+        user_id = credentials.user_id
     for index, raw in enumerate(entries):
         try:
             entry = CompanyIn.model_validate(raw)

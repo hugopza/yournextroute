@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.db.session import Database, set_context
-from tests.helpers import TestDatabase, register, setup_owner
+from tests.helpers import TestDatabase, browser, register, setup_owner
 from tests.test_profile import fictional_profile
 
 PRIVATE_TABLES = ("session", "user_settings", "user_profile", "profile_version")
@@ -34,7 +34,7 @@ class Pair:
 
 @pytest.fixture
 def pair(app: FastAPI) -> Iterator[Pair]:
-    a, b = TestClient(app), TestClient(app)
+    a, b = browser(app), browser(app)
     a_user = setup_owner(a)
     b_user = register(b)
     a.patch("/api/v1/settings", json={"theme": "dark", "followup_days": 14})
@@ -92,9 +92,7 @@ def test_b_cannot_use_a_cookie_after_a_logs_out(pair: Pair, app: FastAPI) -> Non
     token = pair.a.cookies.get("ynr_session")
     pair.a.post("/api/v1/auth/logout")
     assert (
-        TestClient(app, cookies={"ynr_session": token or ""})
-        .get("/api/v1/me")
-        .status_code
+        browser(app, cookies={"ynr_session": token or ""}).get("/api/v1/me").status_code
         == 401
     )
     assert pair.b.get("/api/v1/me").status_code == 200

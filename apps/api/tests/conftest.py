@@ -1,8 +1,10 @@
 """Test harness against a real PostgreSQL.
 
-A dedicated database (``<dev db>_test`` by default, or ``TEST_DATABASE_NAME``)
-is dropped, recreated and migrated once per session using the owner URL
-(``DATABASE_URL``). The API under test connects with the runtime role from
+A dedicated database is created and migrated once per session using the owner
+URL (``DATABASE_URL``). By default its name is unique per run
+(``<dev db>_test_<random>``) and it is dropped at the end, so concurrent runs
+never collide. ``TEST_DATABASE_NAME`` pins the name instead (dropped and
+recreated at the start, kept afterwards for inspection). The API under test connects with the runtime role from
 ``APP_DATABASE_URL`` pointed at the same test database, so RLS applies exactly
 as in production. Tables are truncated between tests. The dev database is never
 touched.
@@ -12,6 +14,8 @@ are skipped (set ``REQUIRE_DB_TESTS=1`` to make that an error instead).
 """
 
 import os
+import re
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -25,7 +29,7 @@ from alembic import command
 from app.core.config import Settings
 from app.db.session import Database
 from app.main import create_app
-from tests.helpers import TestDatabase, make_settings
+from tests.helpers import TestDatabase, browser, make_settings
 
 API_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_TABLES_TRUNCATE = (
@@ -35,7 +39,11 @@ PRIVATE_TABLES_TRUNCATE = (
 )
 
 
-def _test_urls() -> TestDatabase | None:
+_DB_NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def _test_urls() -> tuple[TestDatabase, bool] | None:
+    """Test URLs and whether the database name was generated for this run."""
     base = Settings()
     if not base.database_url or not base.app_database_url:
         if os.environ.get("REQUIRE_DB_TESTS") == "1":
@@ -44,33 +52,46 @@ def _test_urls() -> TestDatabase | None:
             )
         return None
     owner = make_url(base.database_url)
-    name = os.environ.get("TEST_DATABASE_NAME") or f"{owner.database}_test"
+    pinned = os.environ.get("TEST_DATABASE_NAME")
+    name = pinned or f"{owner.database}_test_{uuid.uuid4().hex[:10]}"
+    if not _DB_NAME_RE.match(name):
+        raise RuntimeError(
+            "TEST_DATABASE_NAME must be a lower-case SQL identifier "
+            "([a-z_][a-z0-9_]*, at most 63 characters)."
+        )
     if name == owner.database:
         raise RuntimeError("The test database must differ from the dev database.")
     app = make_url(base.app_database_url).set(database=name)
-    return TestDatabase(
+    urls = TestDatabase(
         owner_url=owner.set(database=name).render_as_string(hide_password=False),
         app_url=app.render_as_string(hide_password=False),
     )
+    return urls, not pinned
 
 
 @pytest.fixture(scope="session")
 def test_db() -> Iterator[TestDatabase]:
-    urls = _test_urls()
-    if urls is None:
+    resolved = _test_urls()
+    if resolved is None:
         pytest.skip("DATABASE_URL / APP_DATABASE_URL not configured")
+    urls, generated = resolved
     owner = make_url(urls.owner_url)
     admin = create_engine(owner.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    quoted = admin.dialect.identifier_preparer.quote_identifier(str(owner.database))
     with admin.connect() as conn:
-        conn.execute(text(f'DROP DATABASE IF EXISTS "{owner.database}" WITH (FORCE)'))
-        conn.execute(text(f'CREATE DATABASE "{owner.database}"'))
-    admin.dispose()
-
-    cfg = Config(os.path.join(API_ROOT, "alembic.ini"))
-    cfg.attributes["database_url"] = urls.owner_url
-    cfg.attributes["app_database_url"] = urls.app_url
-    command.upgrade(cfg, "head")
-    yield urls
+        conn.execute(text(f"DROP DATABASE IF EXISTS {quoted} WITH (FORCE)"))
+        conn.execute(text(f"CREATE DATABASE {quoted}"))
+    try:
+        cfg = Config(os.path.join(API_ROOT, "alembic.ini"))
+        cfg.attributes["database_url"] = urls.owner_url
+        cfg.attributes["app_database_url"] = urls.app_url
+        command.upgrade(cfg, "head")
+        yield urls
+    finally:
+        if generated:
+            with admin.connect() as conn:
+                conn.execute(text(f"DROP DATABASE IF EXISTS {quoted} WITH (FORCE)"))
+        admin.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -99,7 +120,7 @@ def app(test_db: TestDatabase, owner_engine: Engine) -> Iterator[FastAPI]:
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as c:
+    with browser(app) as c:
         yield c
 
 

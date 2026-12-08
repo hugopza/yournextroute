@@ -1,9 +1,12 @@
 """Schema guards: a new private table without RLS, or an unsafe runtime role,
 fails CI."""
 
+import uuid
+
 import pytest
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DBAPIError
 
 from app.db.base import Base
 from app.db.rls import APP_ROLE
@@ -141,3 +144,52 @@ def test_runtime_role_cannot_delete_catalog_rows(owner_engine: Engine) -> None:
                 {"r": APP_ROLE, "t": table},
             ).scalar_one()
             assert can_delete is False, table
+
+
+@pytest.mark.parametrize("via", ["bypassrls", "table_owner"])
+def test_api_refuses_a_role_that_inherits_bypass(
+    test_db: TestDatabase, owner_engine: Engine, via: str
+) -> None:
+    """Indirect membership (two hops) in a BYPASSRLS role or in the owner of a
+    public table is as dangerous as having the attribute directly."""
+    suffix = uuid.uuid4().hex[:8]
+    top, middle, login = (f"ynr_t_{n}_{suffix}" for n in ("top", "mid", "login"))
+    password = uuid.uuid4().hex
+    table = f"t_owned_{suffix}"
+    with owner_engine.begin() as conn:
+        attrs = "BYPASSRLS" if via == "bypassrls" else ""
+        conn.execute(text(f"CREATE ROLE {top} NOLOGIN {attrs}"))
+        conn.execute(text(f"CREATE ROLE {middle} NOLOGIN IN ROLE {top}"))
+        conn.execute(
+            text(f"CREATE ROLE {login} LOGIN PASSWORD '{password}' IN ROLE {middle}")
+        )
+        if via == "table_owner":
+            conn.execute(text(f"CREATE TABLE public.{table} (id int)"))
+            conn.execute(text(f"ALTER TABLE public.{table} OWNER TO {top}"))
+    url = make_url(test_db.app_url).set(username=login, password=password)
+    database = Database(url.render_as_string(hide_password=False))
+    try:
+        with pytest.raises(UnsafeDatabaseRoleError):
+            with database.session() as db:
+                db.execute(text("select 1"))
+    finally:
+        database.dispose()
+        with owner_engine.begin() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS public.{table}"))
+            for role in (login, middle, top):
+                conn.execute(text(f"DROP ROLE IF EXISTS {role}"))
+
+
+def test_engine_hides_bound_parameters(test_db: TestDatabase) -> None:
+    database = Database(test_db.app_url)
+    try:
+        with database.session() as db:
+            with pytest.raises(DBAPIError) as excinfo:
+                db.execute(
+                    text("select cast(:v as text), 1 / 0"),
+                    {"v": "fictional-secret-value"},
+                )
+        assert "division by zero" in str(excinfo.value)
+        assert "fictional-secret-value" not in str(excinfo.value)
+    finally:
+        database.dispose()
