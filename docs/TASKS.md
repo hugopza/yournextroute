@@ -12,7 +12,7 @@ Status: `todo` · `running` · `review` · `done` · `blocked`. Owner = agent + 
 | T-003 | Architecture, multi-user data model, privacy, Gmail | Claude subagent (Fable) | docs/ARCHITECTURE.md, docs/adr/*, docs/research/GMAIL.md | — | running |
 | T-004 | UX: minimalist screens + end-to-end application flow | Claude subagent (Sonnet) | docs/research/UX.md | — | done |
 | T-005 | Matching engine, CV tailoring/PDF, AI providers & costs | Claude subagent (Sonnet) | docs/research/AI_MATCHING_CV.md | — | done |
-| T-006 | Monorepo skeleton: FastAPI health + React/Vite/Tailwind shell, compose, scripts | Codex (gpt-6.2-sol, medium) | apps/**, compose.yaml, scripts/**, package.json, pyproject files | — | running |
+| T-006 | Monorepo skeleton: FastAPI health + React/Vite/Tailwind shell, compose, scripts | Codex (gpt-6.2-sol, medium) | apps/**, compose.yaml, scripts/**, package.json, pyproject files | — | done |
 
 Acceptance (research tasks): sources cited with access date, verified vs. marketing claims separated, concrete MVP recommendations, risks. No fabricated facts.
 Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps; `/api/health` returns 200; README commands documented; no secrets.
