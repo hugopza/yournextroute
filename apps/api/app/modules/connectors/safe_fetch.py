@@ -5,6 +5,7 @@ import ipaddress
 import random
 import socket
 from collections.abc import Awaitable, Callable, Collection, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -117,15 +118,14 @@ class SafeFetcher:
         """Resolve again for every hop and pin the validated destination for each request."""
         requests = _RequestCount()
         deadline = monotonic() + self._total_timeout
-        transport = (
-            self._transport
-            if self._transport is not None
-            else httpx.AsyncHTTPTransport(
+        transport = self._transport
+        if transport is None:
+            transport = httpx.AsyncHTTPTransport(
                 trust_env=False, limits=httpx.Limits(max_keepalive_connections=0)
             )
-        )
+        transport_context = transport if self._transport is None else nullcontext()
         try:
-            async with asyncio.timeout(self._total_timeout), transport:
+            async with asyncio.timeout(self._total_timeout), transport_context:
                 origin = self._parse_url(url)
                 for attempt in range(self._max_retries + 1):
                     try:
