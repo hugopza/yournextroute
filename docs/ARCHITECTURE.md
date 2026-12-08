@@ -391,3 +391,13 @@ S1→S3 is the thinnest path with daily value ("where did I apply, who answered,
 - APScheduler major version and `nh3`/Argon2 library choices: pin and confirm at implementation time.
 - Similarity thresholds for dedup and auto-apply confidence for email: start conservative, tune with real data.
 - Whether catalog data may be shared between users for every source depends on each source's terms (`docs/research/SOURCES.md`); the `owner_user_id` column lets a source be marked private-only without schema change.
+
+## 11. Implementation notes: deviations in S1 foundations (T-101)
+
+- **Layout:** DB code lives in `app/db/` (`session.py` for the engine and RLS context, `rls.py` for policy helpers, `models.py` as the model registry), as the skeleton created it, not in `app/core/db.py`. Config stays in `app/core/config.py`. Argon2 library: `argon2-cffi` 25.x.
+- **DB roles locally:** migrations run as the compose superuser from `DATABASE_URL` instead of a dedicated `ynr_migrator`. The API uses `ynr_app` from a new `APP_DATABASE_URL`. Migration 0002 creates `ynr_app` NOLOGIN; `alembic/env.py` sets its LOGIN password from `APP_DATABASE_URL` after each upgrade. The API refuses connections whose role is superuser, `BYPASSRLS` or a table owner. A real non-superuser `ynr_migrator` is a deployment concern for later.
+- **`session` is RLS-protected** (§4.2 lists it as non-private). Policy: `user_id = app_current_user_id() OR token_hash = app_current_session_token_hash()`, so a lookup only finds the presented token and the schema test needs no exemption. `user` has no `user_id` column and no RLS (login must find it first); it is accessed only through the identity repository.
+- **Endpoints:** `GET /api/v1/me` (not `/auth/me`), plus `GET /api/v1/auth/status` (setup required, registration open) and `POST /api/v1/auth/register` (only when `REGISTRATION_MODE=open`). `POST /auth/password` is not built yet. `/api/health` stays unversioned.
+- **Profile versions:** a `PUT /api/v1/profile` whose content hash equals the current version's does not create a new version, because versions represent real changes (this matches the cache-key role of `content_hash`). `profile_version` is append-only: `ynr_app` has no UPDATE or DELETE grant, and a `BEFORE UPDATE` trigger blocks updates.
+- **CSRF:** an Origin / `Sec-Fetch-Site` middleware as in ADR 0003. Requests with neither header (non-browser clients) are allowed.
+- **Login rate limit:** in memory, per process (email and IP buckets). Running several replicas needs a shared Postgres-backed limiter first.
