@@ -1245,7 +1245,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "Jobs from the shared catalog plus the user's private ones. Dismissed jobs\nare hidden unless ``state=dismissed`` or ``include_dismissed=true``.",
+        "description": "Jobs from the shared catalog plus the user's private ones. Dismissed jobs\nare hidden unless ``state=dismissed`` or ``include_dismissed=true``.\n\n``fit=recommended`` keeps jobs scoring at least ``min_score`` without a\nseniority flag; ``fit=low`` returns the rest (never deleted, always\nrecoverable); ``sort=match`` orders by compatibility score.",
         "operationId": "list_jobs",
         "parameters": [
           {
@@ -1437,11 +1437,39 @@
                 "posted",
                 "last_seen",
                 "title",
-                "company"
+                "company",
+                "match"
               ],
               "type": "string",
               "default": "newest",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "fit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "recommended",
+                "low"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Fit"
+            }
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "default": 55,
+              "title": "Min Score"
             }
           },
           {
@@ -9441,6 +9469,17 @@
             "type": "boolean",
             "title": "Has Notes"
           },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Match"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Compatibility with the requesting user's profile (deterministic rules; not a probability of being hired)."
+          },
           "description_html_safe": {
             "anyOf": [
               {
@@ -9852,6 +9891,17 @@
           "has_notes": {
             "type": "boolean",
             "title": "Has Notes"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Match"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Compatibility with the requesting user's profile (deterministic rules; not a probability of being hired)."
           }
         },
         "type": "object",
@@ -10066,6 +10116,231 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "Match": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "description": "0-100; null when the profile has no data to compare."
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "good",
+              "stretch",
+              "low",
+              "unknown"
+            ],
+            "title": "Label"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "hard_flags": {
+            "items": {
+              "$ref": "#/components/schemas/MatchFlag"
+            },
+            "type": "array",
+            "title": "Hard Flags"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/MatchEvidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/MatchDimension"
+            },
+            "type": "array",
+            "title": "Dimensions"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence"
+          },
+          "coverage": {
+            "type": "number",
+            "title": "Coverage",
+            "description": "Share of the weights that could be assessed."
+          },
+          "blocks_recommended": {
+            "type": "boolean",
+            "title": "Blocks Recommended",
+            "description": "True when a seniority flag keeps the job out of Recommended."
+          },
+          "profile_empty": {
+            "type": "boolean",
+            "title": "Profile Empty"
+          },
+          "rules_version": {
+            "type": "string",
+            "title": "Rules Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "label",
+          "strengths",
+          "gaps",
+          "hard_flags",
+          "evidence",
+          "dimensions",
+          "confidence",
+          "coverage",
+          "blocks_recommended",
+          "profile_empty",
+          "rules_version"
+        ],
+        "title": "Match",
+        "description": "Compatibility between one job and the requesting user's profile.\n\nA compatibility score, not a probability of being hired."
+      },
+      "MatchDimension": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "experience",
+              "skills",
+              "role",
+              "company_type",
+              "location"
+            ],
+            "title": "Key"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "description": "0-100, or null when it could not be assessed."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "weight",
+          "score"
+        ],
+        "title": "MatchDimension"
+      },
+      "MatchEvidence": {
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "experience",
+              "skills",
+              "role",
+              "company_type",
+              "location"
+            ],
+            "title": "Dimension"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "description": "Text quoted from the job posting."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dimension",
+          "quote"
+        ],
+        "title": "MatchEvidence"
+      },
+      "MatchFlag": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "seniority",
+              "years"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "MatchFlag"
       },
       "MessageCheck": {
         "properties": {
