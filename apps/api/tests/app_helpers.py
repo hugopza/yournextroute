@@ -71,7 +71,10 @@ def ok(response: Any, status: int = 200) -> dict[str, Any]:
 
 
 def create_app(client: TestClient, **body: Any) -> dict[str, Any]:
-    return ok(client.post("/api/v1/applications", json=body), 201)["application"]
+    app: dict[str, Any] = ok(client.post("/api/v1/applications", json=body), 201)[
+        "application"
+    ]
+    return app
 
 
 def log_sent(client: TestClient, **body: Any) -> dict[str, Any]:

@@ -161,16 +161,18 @@ def test_rls_hides_application_rows(world: World, database: Database) -> None:
 def test_rls_blocks_cross_user_writes(world: World, database: Database) -> None:
     with database.session(user_id=world.b_id) as db:
         # Rows owned by A are invisible, so updates touch nothing.
-        n = db.execute(
-            text("update application set notes = 'x' where id = :id"),
+        touched = db.execute(
+            text("update application set notes = 'x' where id = :id returning id"),
             {"id": world.app_id},
-        ).rowcount
-        assert n == 0
-        n = db.execute(
-            text("update follow_up_task set status = 'done' where id = :id"),
+        ).all()
+        assert touched == []
+        touched = db.execute(
+            text(
+                "update follow_up_task set status = 'done' where id = :id returning id"
+            ),
             {"id": world.follow_up_id},
-        ).rowcount
-        assert n == 0
+        ).all()
+        assert touched == []
         db.rollback()
     with database.session(user_id=world.b_id) as db:
         with pytest.raises(DBAPIError):  # WITH CHECK: cannot write as A
