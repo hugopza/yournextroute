@@ -31,7 +31,7 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 | T-108 | Fix R-101 security review (setup token, app-role privileges on user table, hide SQL params, Secure cookie enforcement, atomic rate limit, unique test DB name) | Claude subagent (Opus) | apps/api identity/core/db | — | done |
 | T-109 | Web: Jobs, Companies, Startups, Sources pages | Claude subagent (Sonnet) | apps/web/** | feat/web-jobs-companies | done |
 | T-111 | Backend: applications, events (append-only, undo), follow-ups, overview metrics, CSV export | Claude subagent (Opus); review R-111 by Codex | apps/api/** | feat/applications-backend | review |
-| T-112 | Web: Applications kanban/table/drawer, Log sent dialog, Overview | Claude subagent (Sonnet) | apps/web/** | feat/web-applications | running |
+| T-112 | Web: Applications kanban/table/drawer, Log sent dialog, Overview | Claude subagent (Sonnet) | apps/web/** | feat/web-applications | done |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
 
