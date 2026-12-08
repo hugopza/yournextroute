@@ -47,3 +47,4 @@ Thumbs.db
 # Agents
 .claude/settings.local.json
 .codex-runs/
+.claude/worktrees/

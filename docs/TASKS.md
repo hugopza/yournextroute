@@ -23,7 +23,7 @@ Acceptance (T-006): `uv run pytest` and `npm run build`/`npm test` pass in apps;
 |---|---|---|---|---|---|
 | T-101 | Backend foundations: identity (user, session, Argon2id, cookie auth, first-run owner), user_settings, profile + profile_version CRUD, RLS + two-user isolation tests, openapi.json | Claude subagent (Opus) | apps/api/** except app/modules/connectors/** and tests/connectors/** | feat/foundations | running |
 | T-102 | ATS connectors: contract, Greenhouse + Ashby adapters, normalization, dedup keys, safe HTTP fetcher; pure module, no DB | Codex (gpt-6.2-sol, medium) | apps/api/app/modules/connectors/**, apps/api/tests/connectors/** | feat/connectors | running |
-| T-103 | Web design system + shell per UX.md: tokens, sidebar, cmd palette, toasts, local-mode indicator, shared table/pill/badge/empty-state components | Claude subagent (Sonnet) | apps/web/** | feat/web-shell | running |
+| T-103 | Web design system + shell per UX.md: tokens, sidebar, cmd palette, toasts, local-mode indicator, shared table/pill/badge/empty-state components | Claude subagent (Sonnet) | apps/web/** | feat/web-shell | done |
 | T-104 | Irish startups dataset (verified info, ATS, published contacts) for a "Startups" section | Claude subagent (Sonnet) | private/startups_ie.json (local only), docs/research/STARTUPS_IE.md | main | running |
 
 Integration (secretary): merge branches, resolve pyproject/lock conflicts, generate TS client from openapi.json, independent review of T-101 (security) by a different agent.
