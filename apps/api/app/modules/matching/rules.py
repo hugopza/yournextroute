@@ -35,7 +35,7 @@ from app.modules.matching.schemas import (
     MatchLabel,
 )
 
-RULES_VERSION = "2026-12-08.1"
+RULES_VERSION = "2026-12-09.1"
 DEFAULT_MIN_SCORE = 55
 SENIORITY_CAP = 40
 YEARS_CAP = 50  # clear years shortfall (< half of the requirement)
@@ -418,6 +418,25 @@ _SOFTWARE_LOOSE = re.compile(
 )
 ROLE_CAP = 45  # clearly non-engineering title: never "recommended"
 
+_OFF_DOMAIN = re.compile(
+    r"\b(mechanical|electrical|electronics?|hardware|rf|cad|mechatronics?|civil|chemical|structural|aerospace|photonics?|qubit|quantum|manufacturing|process engineer(ing)?|field applications?|sales engineer(ing)?|pre-?sales|solutions? consultant|grc|compliance|governance|risk and compliance|audit)\b"
+)
+
+
+def off_domain_match(job_title: str, profile: ProfileInput) -> str | None:
+    """Non-software engineering / GRC / sales-engineering title that the
+    profile does not explicitly cover; returns the matched word."""
+    title = fold(job_title)
+    found = _OFF_DOMAIN.search(title)
+    if found is None or _SOFTWARE_STRICT.search(title):
+        return None
+    mine = fold(
+        " ".join((*profile.target_roles, *profile.skills, *profile.project_skills))
+    )
+    if _OFF_DOMAIN.search(mine):
+        return None
+    return found.group(1)
+
 
 def _role(job: JobInput, profile: ProfileInput) -> _Dim:
     dim = _Dim()
@@ -608,6 +627,25 @@ def compute_match(job: JobInput, profile: ProfileInput, today: date) -> Match:
         "company_type": _company_type(job, profile),
         "location": _location(job, profile),
     }
+    off_domain = off_domain_match(job.title, profile)
+    if off_domain is not None and (
+        profile.skills or profile.experience or profile.target_roles
+    ):
+        dims["role"] = _Dim(
+            score=0.0,
+            note="Outside your software profile",
+            gaps=[
+                "Hardware/mechanical/GRC-type role "
+                f"(“{off_domain}”) — outside your software profile."
+            ],
+            evidence=[
+                MatchEvidence(
+                    dimension="role", quote=job.title.strip(), note="Job title"
+                )
+            ],
+        )
+    else:
+        off_domain = None
     known = {k: d for k, d in dims.items() if d.score is not None}
     known_weight = sum(WEIGHTS[k] for k in known)
     coverage = known_weight / sum(WEIGHTS.values())
@@ -622,7 +660,7 @@ def compute_match(job: JobInput, profile: ProfileInput, today: date) -> Match:
             score = min(score, SENIORITY_CAP)
         if any(f.code == "years" for f in flags):
             score = min(score, YEARS_CAP)
-        if profile.target_roles and dims["role"].score == 0.0:
+        if (profile.target_roles or off_domain) and dims["role"].score == 0.0:
             score = min(score, ROLE_CAP)
 
     confidence = "low" if coverage < 0.5 else "medium" if coverage < 0.8 else "high"
