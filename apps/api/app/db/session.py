@@ -8,8 +8,13 @@ user's context into another request. A session without a bound user sees no
 private rows (fail-closed RLS).
 
 Every new connection is checked: if the connected role is a superuser, has
-BYPASSRLS, or owns tables in ``public`` (owners bypass RLS unless FORCE is
-set), the connection is refused.
+BYPASSRLS, or owns relations in ``public`` (owners bypass RLS unless FORCE is
+set) -- directly or through (transitive) membership in a role that does -- the
+connection is refused. ``pg_has_role(..., 'MEMBER')`` covers both inherited
+privileges and roles reachable with ``SET ROLE``.
+
+Engines use ``hide_parameters=True`` so bound values (profile content, emails,
+password hashes) never appear in SQLAlchemy exception messages or logs.
 """
 
 import uuid
@@ -32,23 +37,32 @@ class UnsafeDatabaseRoleError(RuntimeError):
     """The runtime connection uses a role that could bypass row-level security."""
 
 
+_ROLE_CHECK_SQL = """
+select current_user::text,
+       exists (select 1 from pg_roles r
+               where (r.rolsuper or r.rolbypassrls)
+                 and pg_has_role(current_user, r.oid, 'MEMBER')),
+       exists (select 1 from pg_class c
+               join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public'
+                 and c.relkind in ('r', 'p', 'v', 'm', 'f')
+                 and pg_has_role(current_user, c.relowner, 'MEMBER'))
+"""
+
+
 def _check_runtime_role(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
     try:
-        cursor.execute(
-            "select r.rolname, r.rolsuper or r.rolbypassrls, "
-            "exists (select 1 from pg_tables t "
-            "        where t.schemaname = 'public' and t.tableowner = current_user) "
-            "from pg_roles r where r.rolname = current_user"
-        )
-        rolname, bypass, owns_tables = cursor.fetchone()
+        cursor.execute(_ROLE_CHECK_SQL)
+        rolname, bypass, owns_relations = cursor.fetchone()
     finally:
         cursor.close()
     dbapi_connection.commit()
-    if bypass or owns_tables:
+    if bypass or owns_relations:
         raise UnsafeDatabaseRoleError(
-            f"Role '{rolname}' can bypass row-level security (superuser, BYPASSRLS or table "
-            "owner). Set APP_DATABASE_URL to the non-owner runtime role (ynr_app)."
+            f"Role '{rolname}' can bypass row-level security (superuser, BYPASSRLS or "
+            "relation owner, directly or through role membership). Set "
+            "APP_DATABASE_URL to the non-owner runtime role (ynr_app)."
         )
 
 
@@ -69,7 +83,9 @@ def _after_begin(
 
 class Database:
     def __init__(self, url: str, *, check_role: bool = True) -> None:
-        self.engine: Engine = create_engine(url, pool_pre_ping=True)
+        self.engine: Engine = create_engine(
+            url, pool_pre_ping=True, hide_parameters=True
+        )
         if check_role:
             event.listen(self.engine, "connect", _check_runtime_role)
         self._sessionmaker = sessionmaker(self.engine, expire_on_commit=False)
