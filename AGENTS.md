@@ -1,6 +1,7 @@
 # AGENTS.md — yourNextRoute (Codex)
 
 Read first: `docs/PRODUCT_SPEC.md` (requirements), `docs/STATUS.md` (current state), `docs/TASKS.md` (backlog).
+Personal data of the first user lives only in `private/PERSONAL_CONTEXT.md` (gitignored). Never copy it into tracked files; use fictional placeholders in docs, fixtures and examples.
 
 ## Roles
 - Main session = secretary/orchestrator. Talks to the Product Owner **in Catalan**. Code, UI, docs-in-repo in **English**.
