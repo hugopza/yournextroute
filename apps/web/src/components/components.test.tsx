@@ -6,6 +6,8 @@ import { ConfidenceBadge, VerificationBadge } from '@/components/Badges'
 import { DataTable } from '@/components/DataTable'
 import { EmptyState } from '@/components/EmptyState'
 import { StatusPill } from '@/components/StatusPill'
+import { ThemeSelect } from '@/components/ThemeSelect'
+import { setTheme } from '@/lib/theme'
 import { applicationStatuses, type ApplicationStatus } from '@/lib/statuses'
 
 afterEach(cleanup)
@@ -83,14 +85,9 @@ test('DataTable sorts, hides columns and reports row clicks', () => {
   expect(onRowClick).toHaveBeenCalledWith(rows[1])
 })
 
-describe('ThemeSelect', () => {
-  it('toggles between light and dark with one click and swaps the label', async () => {
-    const { ThemeSelect } = await import('@/components/ThemeSelect')
-    const { render, screen, fireEvent } = await import('@testing-library/react')
-    const { setTheme } = await import('@/lib/theme')
-    setTheme('light')
-    render(<ThemeSelect />)
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
-    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy()
-  })
+test('ThemeSelect toggles light/dark with one click and swaps the label', () => {
+  setTheme('light')
+  render(<ThemeSelect />)
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+  expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
 })
