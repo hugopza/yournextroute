@@ -35,9 +35,7 @@ class SourceRepo:
         self.db = db
         self.user_id = user_id
 
-    def get(
-        self, source_id: uuid.UUID
-    ) -> Row[Source, SourceSubscription] | None:
+    def get(self, source_id: uuid.UUID) -> Row[Source, SourceSubscription] | None:
         return self.db.execute(
             select(Source, SourceSubscription)
             .join(SourceSubscription, SourceSubscription.source_id == Source.id)
