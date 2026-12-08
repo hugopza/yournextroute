@@ -21,8 +21,12 @@ from app.db.base import Base, IdMixin, TimestampMixin
 
 
 class User(IdMixin, TimestampMixin, Base):
-    """Identity row. Not RLS-protected (login must find it before any user
-    context exists); every read goes through the identity repository."""
+    """Identity row. RLS lets the runtime role see only the row of the current
+    user (``id = app_current_user_id()``). Lookups before a user context exists
+    (login, first-run check, account creation, password change) go through the
+    SECURITY DEFINER functions wrapped by the identity repository. The runtime
+    role cannot read ``password_hash`` directly, nor update ``role``,
+    ``status``, ``email`` or ``password_hash`` (migration 0007)."""
 
     __tablename__ = "user"
     __table_args__ = (
@@ -38,7 +42,10 @@ class User(IdMixin, TimestampMixin, Base):
     )
 
     email: Mapped[str] = mapped_column(CITEXT, nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Not readable by the runtime role: never loaded by ORM queries.
+    password_hash: Mapped[str] = mapped_column(
+        Text, nullable=False, deferred=True, deferred_raiseload=True
+    )
     display_name: Mapped[str | None] = mapped_column(String(200))
     timezone: Mapped[str] = mapped_column(
         String(64), nullable=False, server_default="UTC"

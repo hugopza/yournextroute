@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import utcnow
 from app.db.session import Database
 from app.modules.companies.models import Company
-from app.modules.identity.models import User
+from app.modules.identity import repo as identity_repo
 from app.modules.sources import repo as catalog
 from app.modules.sources.models import (
     SYNCABLE_SOURCE_TYPES,
@@ -305,7 +305,7 @@ def due_source_ids(
     """
     now = now or utcnow()
     with database.session() as db:
-        user_ids = list(db.scalars(select(User.id).where(User.status == "active")))
+        user_ids = identity_repo.active_user_ids(db)
     intervals: dict[uuid.UUID, int] = {}
     for user_id in user_ids:
         with database.session(user_id=user_id) as db:
