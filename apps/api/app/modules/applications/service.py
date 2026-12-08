@@ -76,6 +76,7 @@ from app.modules.applications.schemas import (
     StatusChange,
 )
 from app.modules.identity.models import UserSettings
+from app.modules.resumes import service as resumes
 
 DEFAULT_FOLLOWUP_DAYS = 7
 BOARD_ITEMS_PER_STATUS = 100
@@ -282,6 +283,7 @@ def _append(
     payload: dict[str, Any] | None = None,
     explanation: str | None = None,
     reverts_event_id: uuid.UUID | None = None,
+    resume_version_id: uuid.UUID | None = None,
 ) -> ApplicationEvent:
     now = utcnow()
     return repo.add_event(
@@ -299,6 +301,7 @@ def _append(
             recorded_at=now,
             idempotency_key=key,
             reverts_event_id=reverts_event_id,
+            resume_version_id=resume_version_id,
         )
     )
 
@@ -367,6 +370,16 @@ def _keyed(
         return result
 
 
+def _lock_resume_version(repo: ApplicationRepo, version_id: uuid.UUID) -> str:
+    """Lock a résumé version used in a sent application (never modifiable
+    again; edits create new versions). Returns a label for ``cv_label``."""
+    try:
+        resumes.lock_version(repo.db, repo.user_id, version_id)
+        return resumes.version_label(repo.db, repo.user_id, version_id)
+    except resumes.NotFoundError as exc:
+        raise NotFoundError("Resume version") from exc
+
+
 # ------------------------------------------------------------------- outputs
 
 
@@ -393,6 +406,7 @@ def _summary_fields(row: ApplicationRow, now: datetime) -> dict[str, Any]:
         "status_origin": a.status_origin,
         "channels": list(a.channels or []),
         "cv_label": a.cv_label,
+        "resume_version_id": a.resume_version_id,
         "applied_at": a.applied_at,
         "last_human_reply_at": a.last_human_reply_at,
         "last_activity_at": a.last_activity_at,
@@ -433,6 +447,7 @@ def get_detail(repo: ApplicationRepo, application_id: uuid.UUID) -> ApplicationD
             reverted_by_event_id=reverted_by.get(e.id),
             reversible=e.type in projection.REVERSIBLE_TYPES
             and e.id not in reverted_by,
+            resume_version_id=e.resume_version_id,
         )
         for e in reversed(events)
     ]
@@ -692,8 +707,13 @@ def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
                 "contact_ids": [str(c.id) for c in contacts],
                 "contacts": [c.name or c.email for c in contacts],
             }
-            if body.cv_label:
-                payload["cv_label"] = body.cv_label
+            cv_label = body.cv_label
+            if body.resume_version_id is not None:
+                label = _lock_resume_version(repo, body.resume_version_id)
+                cv_label = cv_label or label
+                payload["resume_version_id"] = str(body.resume_version_id)
+            if cv_label:
+                payload["cv_label"] = cv_label
             if body.message:
                 payload["message"] = body.message
             event = _append(
@@ -704,6 +724,7 @@ def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
                 channel=body.channel,
                 occurred_at=sent_at,
                 payload=payload,
+                resume_version_id=body.resume_version_id,
             )
             for contact in contacts:
                 if repo.get_link(app.id, contact.id) is None:
@@ -711,8 +732,10 @@ def log_sent(repo: ApplicationRepo, body: LogSent) -> ApplicationMutation:
                         ApplicationContact(application_id=app.id, contact_id=contact.id)
                     )
             app.channels = sorted(set(app.channels or []) | {body.channel})
-            if body.cv_label:
-                app.cv_label = body.cv_label
+            if cv_label:
+                app.cv_label = cv_label
+            if body.resume_version_id is not None:
+                app.resume_version_id = body.resume_version_id
             rebuild(repo, app, event)
             return app, event
 
@@ -763,6 +786,8 @@ def change_status(
         current = app.status
 
         def work() -> ApplicationEvent:
+            if body.status == "sent" and app.resume_version_id is not None:
+                _lock_resume_version(repo, app.resume_version_id)
             event = _append(
                 repo,
                 app,
@@ -892,6 +917,15 @@ def update_application(
         app.notes = body.notes
     if "cv_label" in fields:
         app.cv_label = body.cv_label
+    if "resume_version_id" in fields:
+        if body.resume_version_id is not None and app.applied_at is not None:
+            _lock_resume_version(repo, body.resume_version_id)  # already sent
+        elif body.resume_version_id is not None:
+            try:
+                resumes.version_label(repo.db, repo.user_id, body.resume_version_id)
+            except resumes.NotFoundError as exc:
+                raise NotFoundError("Resume version") from exc
+        app.resume_version_id = body.resume_version_id
     if "channels" in fields and body.channels is not None:
         app.channels = sorted(set(body.channels))
     app.updated_at = utcnow()

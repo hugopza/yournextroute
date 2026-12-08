@@ -11,16 +11,21 @@ from app.core.config import Settings
 from app.core.errors import install_problem_handlers
 from app.core.security.csrf import CSRFOriginMiddleware
 from app.core.security.passwords import warm_up
+from app.core.storage import LocalFileStorage
 from app.db.session import Database
+from app.modules.ai.router import router as ai_router
 from app.modules.applications.router import follow_ups_router
 from app.modules.applications.router import router as applications_router
 from app.modules.companies.router import companies_router, contacts_router
+from app.modules.files.router import router as files_router
 from app.modules.identity import service as identity_service
 from app.modules.identity.router import AuthLimiters, auth_router, me_router
 from app.modules.identity.setup_token import SetupToken
 from app.modules.jobs.router import router as jobs_router
+from app.modules.messages.router import router as messages_router
 from app.modules.overview.router import router as overview_router
 from app.modules.profile.router import router as profile_router
+from app.modules.resumes.router import router as resumes_router
 from app.modules.scheduler.runner import SyncScheduler
 from app.modules.sources.router import router as sources_router
 from app.modules.sources.service import SyncRunner
@@ -81,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sync_runner = runner
     app.state.auth_limiters = AuthLimiters(settings)
     app.state.setup_token = setup_token
+    app.state.file_storage = LocalFileStorage(settings.data_dir)
     install_problem_handlers(app)
 
     # Order: CORS is outermost so preflights are answered before the CSRF check.
@@ -112,4 +118,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(applications_router)
     app.include_router(follow_ups_router)
     app.include_router(overview_router)
+    app.include_router(files_router)
+    app.include_router(resumes_router)
+    app.include_router(messages_router)
+    app.include_router(ai_router)
     return app
