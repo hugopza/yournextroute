@@ -34,7 +34,8 @@ from tests.helpers import TestDatabase, browser, make_settings
 API_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_TABLES_TRUNCATE = (
     '"user", session, user_settings, user_profile, profile_version, '
-    "application_event, follow_up_task, application_contact, application, "
+    "idempotency_request, application_event, follow_up_task, "
+    "application_contact, application, "
     "source_subscription, user_job, user_company, contact, "
     "sync_run, job_source, job, source, company"
 )
